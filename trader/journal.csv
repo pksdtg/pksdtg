@@ -1,3 +1,4 @@
 date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-11-11,GOODLUCK,buy,400,560.70,557.55,-1260,pk 7/7 clean 4/5 (9:30 scan),exit by choice ~11:00 after fast Supertrend red and NIFTY turned; plan size was 134
 2026-11-25,NIFTY 29-Dec-2026 25900 CE,buy,130 (2 lots),475.00,478.00,390,option greeks scan (delta 0.50 theta 1.9%/day),exit same day; Rs 2,000 max-loss level was only Rs 12 under entry with 2 lots
+2026-11-30,NIFTY 22-Dec-2026 25800 CE,buy,65 (1 lot),417.00,427.00,650,option greeks (delta 0.55 theta Rs 651/day) + daily and 5-min trend up,exit same morning near the open
