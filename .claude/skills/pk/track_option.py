@@ -77,6 +77,10 @@ def main(argv=None):
     ap.add_argument("--entry", type=float, required=True)
     ap.add_argument("--lots", type=int, default=1)
     ap.add_argument("--max-loss", type=float, help="rupees (default: config max_loss_per_trade_usd)")
+    ap.add_argument("--stop", type=float, help="planned stop on the premium (an EVENT when reached)")
+    ap.add_argument("--target", type=float, help="planned target on the premium (an EVENT when reached)")
+    ap.add_argument("--intraday", action="store_true",
+                    help="a same-day trade: remind at the flat-by time, skip the daily-Supertrend check")
     ap.add_argument("--config", default="trader/config.json")
     ap.add_argument("--state", default=STATE)
     ap.add_argument("--events", action="store_true")
@@ -107,8 +111,11 @@ def main(argv=None):
           % (a.expiry, a.strike, a.type, a.lots, a.entry, ltp, rec.get("timestamp"), rs(pnl), (ltp / a.entry - 1) * 100))
     print("greeks: delta %+.2f (Rs %.0f per NIFTY point), theta %.1f/day (Rs %.0f/day), vega %.1f, IV %.2f, %.1f days left"
           % (delta, delta * qty, theta, theta * qty, vega, iv, days_left))
-    print("levels: Rs %s max loss at premium %.2f | NIFTY daily Supertrend (7, 1.6) %s %.2f"
-          % ("{:,.0f}".format(max_loss), loss_level, "up" if dst[1] else "down", dst[0]))
+    print("levels: %sRs %s max loss at premium %.2f%s | NIFTY daily Supertrend (7, 1.6) %s %.2f"
+          % ("stop %.2f (Rs %s) | " % (a.stop, rs((a.stop - a.entry) * qty)) if a.stop else "",
+             "{:,.0f}".format(max_loss), loss_level,
+             " | target %.2f (Rs %s)" % (a.target, rs((a.target - a.entry) * qty)) if a.target else "",
+             "up" if dst[1] else "down", dst[0]))
     print("NIFTY %.2f (5-min %s bar): Supertrends %s/%s, RSI %.1f, SMI %.1f vs signal %.1f -> %s"
           % (spot, m["bar"].strftime("%H:%M"), "up" if m["st_fast"][1] else "down", "up" if m["st_slow"][1] else "down",
              m["rsi"], m["smi"], m["signal"], side))
@@ -122,8 +129,13 @@ def main(argv=None):
     key = "%s|%g|%s|%.2f|%d" % (a.expiry, a.strike, a.type, a.entry, a.lots)
     seen = st.get(key, {"flags": [], "band": 0, "side": None, "eod": None})
     flags, events = set(seen["flags"]), []
-    against = (a.type == "CE" and spot < dst[0]) or (a.type == "PE" and spot > dst[0])
+    against = not a.intraday and ((a.type == "CE" and spot < dst[0]) or (a.type == "PE" and spot > dst[0]))
+    flat_by = piyush.hhmm(cfg.get("flat_by") or "15:10")
     for name, cond, text in [
+        ("stop", bool(a.stop) and ltp <= a.stop, "premium %.2f is at the planned stop %.2f: per the plan it is time to exit"
+         % (ltp, a.stop or 0)),
+        ("target", bool(a.target) and ltp >= a.target, "premium %.2f reached the target %.2f" % (ltp, a.target or 0)),
+        ("flat", a.intraday and now.time() >= flat_by, "it is past %s: close the intraday position" % flat_by.strftime("%H:%M")),
         ("maxloss", ltp <= loss_level, "premium %.2f is at the Rs %s max-loss level %.2f: per the plan it is time to exit"
          % (ltp, "{:,.0f}".format(max_loss), loss_level)),
         ("daily", against, "NIFTY %.2f is on the wrong side of its daily Supertrend %.2f: the trend the trade rides has broken"
@@ -132,7 +144,7 @@ def main(argv=None):
         if cond and name not in flags:
             events.append(text)
             flags.add(name)
-        elif not cond:
+        elif not cond and name in ("daily",):
             flags.discard(name)
     if seen["side"] is not None and side != seen["side"]:
         events.append("NIFTY 5-minute side changed: %s -> %s" % (seen["side"], side))
