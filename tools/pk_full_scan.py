@@ -109,4 +109,5 @@ for skip in (0, 1):
                   % (x["strike"], x["type"], x["ltp"], x["close"], x["bars"], x.get("pass"), [n for n, ok in x["checks"] if not ok],
                      x["confirm"], x.get("iv"), x.get("oi"), x.get("oi_change"), x["stop"], x["close"] + 2 * r, r * 65))
         else:
-            print("  %s %s ltp %.2f bars %s" % (x["strike"], x["type"], x["ltp"], x.get("bars")))
+            print("  %s %s ltp %.2f %s" % (x["strike"], x["type"], x["ltp"],
+                  "error: %s" % x["error"] if x.get("error") else "bars %s" % x.get("bars")))

@@ -42,7 +42,8 @@ if leg.get("identifier"):
         x = {"ltp": leg["lastPrice"], "close": bars[-1][4], "bar": bars[-1][0].strftime("%H:%M"),
              "stop": int(slow[-1][0] * 20) / 20.0,
              "checks": [("Supertrend (7, 0.8) up", fast[-1][1] is True), ("Supertrend (7, 1.6) up", slow[-1][1] is True),
-                        ("RSI (14) above 50", r[-1] > 50), ("SMI above signal", smi[-1] > sig[-1]),
+                        ("RSI (14) above 50", r[-1] is not None and r[-1] > 50),
+                        ("SMI above signal", None not in (smi[-1], sig[-1]) and smi[-1] > sig[-1]),
                         ("NIFTY agrees", side == a.type), ("inside the entry window", pk.in_window(now, cfg))]}
 print("NIFTY %.2f (%s bar): side %s" % (m["close"], m["bar"].strftime("%H:%M"), side))
 if not x or not x.get("checks"):

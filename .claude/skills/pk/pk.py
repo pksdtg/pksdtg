@@ -187,17 +187,22 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     "iv": leg.get("impliedVolatility"), "volume": leg.get("totalTradedVolume"), "checks": None}
             try:
                 time.sleep(0.3)
-                g = session.api("chart-databyindex?index=%s" % leg["identifier"])
+                try:
+                    g = session.api("chart-databyindex?index=%s" % leg["identifier"])
+                except Exception:  # NSE sometimes drops one request after a busy scan: one retry
+                    time.sleep(2)
+                    g = session.api("chart-databyindex?index=%s" % leg["identifier"])
                 bars = ticks_to_bars(g.get("grapthData") or [], now)
                 if len(bars) >= min_bars:
                     fast, slow = piyush.supertrend(bars, *piyush.ST_FAST), piyush.supertrend(bars, *piyush.ST_SLOW)
                     r = piyush.rsi([b[4] for b in bars])
                     s, sg = piyush.smi(bars, *piyush.SMI_ARGS)
                     checks = [("Supertrend (7, 0.8) up", fast[-1][1] is True), ("Supertrend (7, 1.6) up", slow[-1][1] is True),
-                              ("RSI (14) above 50", r[-1] > 50), ("SMI above signal", s[-1] > sg[-1]),
+                              ("RSI (14) above 50", r[-1] is not None and r[-1] > 50),
+                              ("SMI above signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
                               ("NIFTY agrees", side == typ), ("inside the entry window", in_window(now, cfg))]
                     item.update(checks=checks, bars=len(bars), close=bars[-1][4], stop=int(slow[-1][0] * 20) / 20.0,
-                                rsi=r[-1], smi=s[-1], signal=sg[-1], bar=bars[-1][0].strftime("%H:%M"),
+                                rsi=r[-1] or 0, smi=s[-1] or 0, signal=sg[-1] or 0, bar=bars[-1][0].strftime("%H:%M"),
                                 studies=piyush.studies(bars)[0])
                     item["confirm"] = piyush.confirm_score(item)
                     item["pass"] = all(ok for _, ok in checks)
