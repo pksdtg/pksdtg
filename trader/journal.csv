@@ -4,4 +4,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-11-30,NIFTY 22-Dec-2026 25800 CE,buy,65 (1 lot),417.00,427.00,650,option greeks (delta 0.55 theta Rs 651/day) + daily and 5-min trend up,exit same morning near the open
 2026-12-08,NIFTY 15-Dec-2026 25950 PE,buy,65 (1 lot),135.00,135.00,0,pk 6/6 option pass (13:15 bar) on expiry day; NIFTY pinned near 26000; peak +Rs 741 at 146.40; SL moved to entry 135 and hit (approx; check fill)
 2026-12-09,NIFTY 22-Dec-2026 25600 PE,buy,130 (2 lots; avg 123.22),123.22,128.00 / 123.20,310,pk 6/6 option pass (10:25 bar); 1 lot sold at 128 (+Rs 311) after the option fell to 4/6; 2nd lot break-even SL 123.20 hit (approx; check fill)
-2026-12-09,NIFTY 15-Dec-2026 26100 CE,buy,130 (2 lots),146.75,146.75,0,pk 6/6 call pass (11:40 bar); NIFTY under the 26000 call-OI wall,exited at entry by choice (entry price assumed = exit; check fill)
+2026-12-09,NIFTY 15-Dec-2026 26100 CE,buy,130 (2 lots),146.75,146.35,-52,pk 6/6 call pass (11:40 bar); NIFTY under the 26000 call-OI wall,exited by choice; realized -Rs 52 per Kite positions

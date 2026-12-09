@@ -69,9 +69,11 @@ def main():
         flags = set(st.get(key, []))
         for name, cond, text in [
             ("sl", ltp <= stop, "%s %.2f is at/under the SL %.2f: the GTT should have fired, check Kite" % (sym, ltp, stop)),
-            ("near_sl", ltp <= stop * 1.01, "%s %.2f is within 1%% of the SL %.2f" % (sym, ltp, stop)),
+            ("near_sl", ltp <= stop * (1.002 if h.get("intraday") else 1.01), "%s %.2f is close to the SL %.2f" % (sym, ltp, stop)),
             ("tgt", ltp >= target, "%s %.2f reached the target %.2f: the GTT should have fired, check Kite" % (sym, ltp, target)),
-            ("near_tgt", ltp >= target * 0.99, "%s %.2f is within 1%% of the target %.2f" % (sym, ltp, target)),
+            ("near_tgt", ltp >= target * (0.998 if h.get("intraday") else 0.99), "%s %.2f is close to the target %.2f" % (sym, ltp, target)),
+            ("flat", bool(h.get("intraday")) and now.time() >= datetime.time(15, 10),
+             "%s is an intraday (MIS) position and it is past 15:10: close it before the broker's auto square-off" % sym),
         ]:
             if cond and name not in flags:
                 events.append(text)

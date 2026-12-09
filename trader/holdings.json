@@ -1,7 +1,6 @@
 [
-  {"symbol": "ETERNAL", "qty": 48, "entry": 402.20, "stop": 360.80, "target": null, "note": "assumed from the 11:30 plan; user to confirm"},
-  {"symbol": "BDL", "qty": 78, "entry": 1143.10, "stop": 1118.10, "target": null, "note": "assumed from the 11:30 plan; user to confirm"},
-  {"symbol": "HINDUNILVR", "qty": 40, "entry": 2217.60, "stop": 2190.30, "target": null, "note": "assumed from the 11:30 plan; user to confirm"},
-  {"symbol": "MAHABANK", "qty": 177, "entry": 105.07, "stop": 93.81, "target": null, "note": "assumed from the 11:30 plan; user to confirm"},
-  {"symbol": "YESBANK", "qty": 1459, "entry": 18.41, "stop": 17.04, "target": null, "note": "assumed from the 11:30 plan; user to confirm"}
+  {"symbol": "IOC", "qty": 507, "entry": 147.70, "stop": 147.45, "target": 148.20, "intraday": true, "note": "MIS, from Kite positions 12:17"},
+  {"symbol": "ARE&M", "qty": 72, "entry": 718.15, "stop": 716.93, "target": 720.59, "intraday": true, "note": "MIS, from Kite positions 12:17"},
+  {"symbol": "IDBI", "qty": 980, "entry": 76.27, "stop": 76.10, "target": 76.70, "intraday": true, "note": "MIS, from Kite positions 12:17"},
+  {"symbol": "CAMPUS", "qty": 350, "entry": 207.93, "stop": 207.18, "target": 209.13, "intraday": true, "note": "MIS, from Kite positions 12:17"}
 ]
