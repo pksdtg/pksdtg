@@ -243,6 +243,7 @@ def main(argv=None):
     p.add_argument("--now", help='India time "YYYY-MM-DD HH:MM" (default: now)')
     p.add_argument("--premium", default="100-150", help="option premium band in rupees (100-150)")
     p.add_argument("--no-options", action="store_true")
+    p.add_argument("--no-stocks", action="store_true", help="options only (fast)")
     p.add_argument("--min-option-bars", type=int, default=OPT_MIN_BARS,
                    help="5-minute bars an option needs before its indicators are read (%d; 15 = earlier, rougher)" % OPT_MIN_BARS)
     p.add_argument("--next-expiry", action="store_true",
@@ -269,7 +270,9 @@ def main(argv=None):
     session = trader_market.NSESession()
     try:
         universe_note = "NIFTY 200"
-        if a.stocks:
+        if a.no_stocks:
+            syms, universe_note = [], "none (--no-stocks)"
+        elif a.stocks:
             syms, universe_note = [s.strip().upper() for s in a.stocks.split(",")], "your list"
         elif a.all:
             syms, total = liquid_universe(a.universe, today=now.date())
