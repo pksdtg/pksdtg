@@ -1,6 +1,47 @@
 [
-  {"symbol": "IOC", "qty": 507, "entry": 147.70, "stop": 147.45, "target": 148.20, "intraday": true, "note": "MIS, from Kite positions 12:17"},
-  {"symbol": "ARE&M", "qty": 72, "entry": 718.15, "stop": 716.93, "target": 720.59, "intraday": true, "note": "MIS, from Kite positions 12:17"},
-  {"symbol": "IDBI", "qty": 980, "entry": 76.27, "stop": 76.10, "target": 76.70, "intraday": true, "note": "MIS, from Kite positions 12:17"},
-  {"symbol": "CAMPUS", "qty": 350, "entry": 207.93, "stop": 207.18, "target": 209.13, "intraday": true, "note": "MIS, from Kite positions 12:17"}
+ {
+  "symbol": "IOC",
+  "qty": 507,
+  "entry": 147.7,
+  "stop": 147.45,
+  "target": 148.2,
+  "intraday": true,
+  "note": "MIS, from Kite positions 12:17"
+ },
+ {
+  "symbol": "ARE&M",
+  "qty": 72,
+  "entry": 718.15,
+  "stop": 716.93,
+  "target": 720.59,
+  "intraday": true,
+  "note": "MIS, from Kite positions 12:17"
+ },
+ {
+  "symbol": "IDBI",
+  "qty": 980,
+  "entry": 76.27,
+  "stop": 76.1,
+  "target": 76.7,
+  "intraday": true,
+  "note": "MIS, from Kite positions 12:17"
+ },
+ {
+  "symbol": "CAMPUS",
+  "qty": 350,
+  "entry": 207.93,
+  "stop": 207.18,
+  "target": 209.13,
+  "intraday": true,
+  "note": "MIS, from Kite positions 12:17"
+ },
+ {
+  "symbol": "ETERNAL",
+  "qty": 200,
+  "entry": 402.0,
+  "stop": 383.0,
+  "target": 440.0,
+  "intraday": false,
+  "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383"
+ }
 ]
