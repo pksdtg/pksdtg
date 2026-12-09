@@ -33,6 +33,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("pk_py")
 ap.add_argument("--capital", type=float, default=120000)
 ap.add_argument("--picks", type=int, default=8)
+ap.add_argument("--all", action="store_true", help="every liquid NSE stock (pk's universe), not just F&O; options only for F&O names")
 a = ap.parse_args()
 spec = importlib.util.spec_from_file_location("pk", a.pk_py)
 pk = importlib.util.module_from_spec(spec)
@@ -215,9 +216,10 @@ def one(sym):
 
 
 with ThreadPoolExecutor(8) as ex:
-    res = list(ex.map(one, sorted(lots)))
+    universe = sorted(set(pk.liquid_universe("trader/universe.txt")[0]) | set(lots)) if a.all else sorted(lots)
+    res = list(ex.map(one, universe))
 hits = [(s, rows, f) for s, rows, f in res if f]
-print("as of %s IST: %d F&O stocks read, %d with a bullish pattern" % (now.strftime("%Y-%m-%d %H:%M"), sum(1 for r in res if r[1]), len(hits)))
+print("as of %s IST: %d stocks read, %d with a bullish pattern" % (now.strftime("%Y-%m-%d %H:%M"), sum(1 for r in res if r[1]), len(hits)))
 from collections import Counter
 print("by pattern:", dict(Counter(name for _, _, f in hits for name, _ in f)))
 picks = []
@@ -254,6 +256,9 @@ for x in picks[:a.picks]:
              x["risk_pct"], x["qty"], x["qty"] * x["last"], x["qty"] * (x["last"] - x["stop"]), x["gap5"]))
     for n, d in x["pats"]:
         print("    %s: %s, level %.2f, stop %.2f" % (n, d["note"], d["level"], d["stop"]))
+    if x["sym"] not in lots:
+        print("    option: none (not in F&O)")
+        continue
     try:
         exp = session.api("option-chain-contract-info?symbol=%s" % urllib.parse.quote(x["sym"]))["expiryDates"][0]
         rec = session.api("option-chain-v3?type=Equity&symbol=%s&expiry=%s" % (urllib.parse.quote(x["sym"]), exp))["records"]
