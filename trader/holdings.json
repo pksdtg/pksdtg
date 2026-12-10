@@ -7,5 +7,14 @@
   "target": 440.0,
   "intraday": false,
   "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383"
+ },
+ {
+  "symbol": "MSUMI",
+  "qty": 1000,
+  "entry": 40.97,
+  "stop": 40.81,
+  "target": 41.29,
+  "intraday": true,
+  "note": "MIS 10 Dec 11:1x, pk waiting-on-NIFTY pick (5/5 confirm)"
  }
 ]
