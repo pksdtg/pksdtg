@@ -7,3 +7,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-09,NIFTY 15-Dec-2026 26100 CE,buy,130 (2 lots),146.75,146.35,-52,pk 6/6 call pass (11:40 bar); NIFTY under the 26000 call-OI wall,exited by choice; realized -Rs 52 per Kite positions
 2026-12-10,DMART,buy,20,3592.00,3567.00,-500,pk 9:30 signal (4/5 confirm) with NIFTY near 26000,MIS; Supertrends flipped red within 20 min and NIFTY turned down; plus about Rs 130 charges (total about -630)
 2026-12-10,MSUMI,buy,1000,40.97,40.84,-130,pk own chart 5/5 but NIFTY not agreeing (waiting-on-NIFTY list),MIS; exit price assumed at 11:32 LTP; both Supertrends red within 20 min as NIFTY fell
+2026-12-10,NIFTY 15-Dec-2026 25650 PE,buy,65 (1 lot),104.75,104.75,0,pk 8/8 put pass (13:55 bar) with NIFTY down,break-even SL hit after a high of 115.55 at 14:21; SL moved 86 -> 93 -> 104.75; charges about Rs 50-70
