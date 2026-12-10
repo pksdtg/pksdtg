@@ -7,5 +7,14 @@
   "target": 440.0,
   "intraday": false,
   "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383"
+ },
+ {
+  "symbol": "DMART",
+  "qty": 20,
+  "entry": 3592.0,
+  "stop": 3577.31,
+  "target": 3623.48,
+  "intraday": true,
+  "note": "MIS 10 Dec, pk 9:30 signal; SL-M at the Supertrend (7,1.6)"
  }
 ]
