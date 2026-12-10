@@ -9,5 +9,11 @@
   "max_trades_per_day": 3,
   "min_reward_risk": 1.0,
   "paper": true,
-  "max_option_lots": 1
+  "max_option_lots": 1,
+  "no_entries_before": "10:00",
+  "no_entries_after": "14:45",
+  "pk_oi_wall_gap_pct": 0.15,
+  "pk_min_stop_pct": 0.25,
+  "pk_min_reward_charges": 3.0,
+  "allow_short": false
 }

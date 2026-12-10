@@ -90,7 +90,16 @@ def liquid_universe(path, min_price=20.0, min_volume=250000, today=None):
 NIFTY200 = trader_market.NSE_ARCHIVES + "/content/indices/ind_nifty200list.csv"
 LOTS = trader_market.NSE_ARCHIVES + "/content/fo/fo_mktlots.csv"
 STATE = "trader/state/pk.json"
+JOURNAL = "trader/journal.csv"
 OPT_MIN_BARS = 26
+# index options pk can scan: NSE symbol -> (Yahoo chart for the index's own direction, label)
+INDEXES = {"NIFTY": ("^NSEI", "NIFTY 50"), "BANKNIFTY": ("^NSEBANK", "NIFTY BANK"),
+           "FINNIFTY": ("NIFTY_FIN_SERVICE.NS", "NIFTY FIN SERVICES"), "MIDCPNIFTY": ("NIFTY_MID_SELECT.NS", "NIFTY MIDCAP SELECT")}
+# guards learned from the journal (all overridable in trader/config.json)
+GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% under the biggest call-OI strike (put: over the put wall)
+                  "pk_min_stop_pct": 0.25,      # stocks: a stop closer than 0.25% is noise plus charges
+                  "pk_min_reward_charges": 3.0,  # stocks: the 2R target must earn 3x the round-trip charges
+                  "pk_min_option_oi": 5000}      # options: thin contracts (wide spreads, hard exits) are skipped
 
 
 # ---------------------------------------------------------------- inputs
@@ -119,16 +128,118 @@ def nifty200(session, st, today):
     return syms
 
 
-def nifty_lot(session, st, today):
-    if st.get("lot_day") == today and st.get("lot"):
-        return st["lot"]
-    lot = None
-    for line in session.get(LOTS).decode("utf-8", "replace").splitlines():
-        cells = [c.strip() for c in line.split(",")]
-        if len(cells) > 2 and cells[1] == "NIFTY":
-            lot = int(next(c for c in cells[2:] if c.isdigit()))
-    st["lot"], st["lot_day"] = lot, today
-    return lot
+def nifty_lot(session, st, today, name="NIFTY"):
+    lots = st.get("lots") if st.get("lot_day") == today else None
+    if not lots:
+        lots = {}
+        for line in session.get(LOTS).decode("utf-8", "replace").splitlines():
+            cells = [c.strip() for c in line.split(",")]
+            if len(cells) > 2 and cells[1] in INDEXES:
+                lots[cells[1]] = int(next(c for c in cells[2:] if c.isdigit()))
+        st["lots"], st["lot_day"] = lots, today
+    st["lot"] = lots.get(name)
+    return lots.get(name)
+
+
+def day_so_far(today, path=JOURNAL):
+    """(net P&L in rupees, trades) logged in the journal for today."""
+    pnl, n = 0.0, 0
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                if r.get("date") == today:
+                    n += 1
+                    try:
+                        pnl += float(r.get("pnl_rs") or 0)
+                    except ValueError:
+                        pass
+    except OSError:
+        pass
+    return pnl, n
+
+
+def charges(entry, qty, exit_price=None):
+    """Zerodha-style intraday equity round trip: brokerage 0.03% or Rs 20 a side, STT 0.025% on the sell,
+    exchange 0.00297%, SEBI 0.0001%, stamp 0.003% on the buy, GST 18% on brokerage + exchange + SEBI."""
+    buy, sell = entry * qty, (exit_price or entry) * qty
+    brok = min(20, buy * 0.0003) + min(20, sell * 0.0003)
+    exch = (buy + sell) * 0.0000297
+    sebi = (buy + sell) * 0.000001
+    return round(brok + sell * 0.00025 + exch + sebi + buy * 0.00003 + 0.18 * (brok + exch + sebi), 2)
+
+
+def guards(kind, side, spot, walls, cfg, plan=None):
+    """Extra checkpoints learned from the journal. kind 'stock' or 'option'; side 'long' (calls) or 'short' (puts)."""
+    g = dict(GUARD_DEFAULTS, **{k: v for k, v in cfg.items() if k in GUARD_DEFAULTS})
+    out = []
+    if spot and walls and walls.get("ce_wall") and walls.get("pe_wall"):
+        gap = spot * g["pk_oi_wall_gap_pct"] / 100.0
+        if side == "long":
+            room = walls["ce_wall"] - spot
+            out.append(("room under the call-OI wall", not (0 <= room < gap),
+                        "NIFTY %.0f, biggest call OI at %s (%.0f points away, need %.0f+)" % (spot, walls["ce_wall"], room, gap)))
+        else:
+            room = spot - walls["pe_wall"]
+            out.append(("room over the put-OI wall", not (0 <= room < gap),
+                        "NIFTY %.0f, biggest put OI at %s (%.0f points away, need %.0f+)" % (spot, walls["pe_wall"], room, gap)))
+    if kind == "stock" and plan and plan.get("qty"):
+        pct = plan["risk"] / plan["entry"] * 100
+        out.append(("stop at least %.2f%% away" % g["pk_min_stop_pct"], pct >= g["pk_min_stop_pct"], "stop %.2f%% away" % pct))
+        ch = charges(plan["entry"], plan["qty"], plan["target"])
+        gain = plan["qty"] * abs(plan["target"] - plan["entry"])
+        plan["charges"] = ch
+        out.append(("target beats charges %.0fx" % g["pk_min_reward_charges"], gain >= g["pk_min_reward_charges"] * ch,
+                    "target Rs %.0f vs charges about Rs %.0f" % (gain, ch)))
+    return out
+
+
+def short_checkpoints(ev, market, cfg, now):
+    """The mirror of trader-piyush's seven checkpoints, for an intraday short (MIS sell)."""
+    c = [("Supertrend (7, 0.8) down", ev["st_fast"][1] is False, "line %.2f" % ev["st_fast"][0]),
+         ("Supertrend (7, 1.6) down", ev["st_slow"][1] is False, "line %.2f" % ev["st_slow"][0]),
+         ("RSI (14) below 50", ev["rsi"] < 50, "RSI %.2f" % ev["rsi"]),
+         ("SMI below its signal", ev["smi"] < ev["signal"], "SMI %.2f, signal %.2f" % (ev["smi"], ev["signal"]))]
+    ok = bool(market) and (not market["st_fast"][1]) and (not market["st_slow"][1]) and market["rsi"] < 50
+    c.append(("NIFTY 50 agrees (down)", ok, "Supertrends %s/%s, RSI %.2f" % (
+        "up" if market["st_fast"][1] else "down", "up" if market["st_slow"][1] else "down", market["rsi"]) if market else "no data"))
+    c.append(("inside the entry window", in_window(now, cfg), "%s" % now.strftime("%a %H:%M")))
+    risk = ev["st_slow"][0] - ev["close"] if ev["st_slow"][1] is False else None
+    c.append(("stop fits the max loss", bool(risk and risk > 0 and cfg["max_loss_per_trade_usd"] // risk >= 1), "risk %s" % risk))
+    warn = []
+    if ev["smi"] < -piyush.SMI_EXTREME:
+        warn.append("SMI %.1f is below -40: stretched down" % ev["smi"])
+    if ev["rsi"] < 25:
+        warn.append("RSI %.1f is below 25: oversold, bounces are common" % ev["rsi"])
+    if ev["st_fast"][1] is False and ev["bars_since_fast_flip"] <= 2:
+        warn.append("Supertrend (7, 0.8) turned down %d bar(s) ago: it can flip back" % ev["bars_since_fast_flip"])
+    return c, warn
+
+
+def short_plan(ev, cfg):
+    entry, stop = ev["close"], int(ev["st_slow"][0] * 100 + 0.999) / 100.0
+    risk = stop - entry
+    cap = cfg["budget"] * cfg["max_position_pct"] / 100.0
+    qty = int(min(cfg["max_loss_per_trade_usd"] // risk, cap // entry)) if risk > 0 else 0
+    return {"entry": entry, "stop": stop, "risk": risk, "target": round(entry - 2 * risk, 2), "qty": qty,
+            "cost": qty * entry, "max_loss": qty * risk}
+
+
+def chain_walls(session, now, symbol="NIFTY", skip=0):
+    """Spot, expiry and the biggest call-OI / put-OI strikes of an index's nearest live expiry."""
+    info = session.api("option-chain-contract-info?symbol=%s" % symbol)
+    expiries = sorted(datetime.datetime.strptime(e, "%d-%b-%Y").date() for e in info.get("expiryDates", []))
+    live = [e for e in expiries if e > now.date() or (e == now.date() and now.time() < datetime.time(15, 30))]
+    if not live:
+        raise piyush.PiyushError("no live %s expiry in NSE's list" % symbol)
+    expiry = live[min(skip, len(live) - 1)]
+    chain = session.api("option-chain-v3?type=Indices&symbol=%s&expiry=%s" % (symbol, expiry.strftime("%d-%b-%Y")))
+    rec = chain.get("records") or {}
+    rows = rec.get("data") or []
+    ce_oi = sum((r.get("CE") or {}).get("openInterest") or 0 for r in rows)
+    pe_oi = sum((r.get("PE") or {}).get("openInterest") or 0 for r in rows)
+    wall = lambda t: max(rows, key=lambda r: (r.get(t) or {}).get("openInterest") or 0)["strikePrice"] if rows else None
+    return {"expiry": expiry, "spot": rec.get("underlyingValue"), "rows": rows,
+            "pcr": pe_oi / ce_oi if ce_oi else None, "ce_wall": wall("CE"), "pe_wall": wall("PE")}
 
 
 # ---------------------------------------------------------------- options
@@ -159,22 +270,12 @@ def nifty_direction(m):
     return "CE" if up else "PE" if down else None
 
 
-def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=OPT_MIN_BARS, skip=0):
-    info = session.api("option-chain-contract-info?symbol=NIFTY")
-    expiries = [datetime.datetime.strptime(e, "%d-%b-%Y").date() for e in info.get("expiryDates", [])]
-    live = [e for e in expiries if e > now.date() or (e == now.date() and now.time() < datetime.time(15, 30))]
-    if not live:
-        raise piyush.PiyushError("no live NIFTY expiry in NSE's list")
-    live = sorted(live)
-    expiry = live[min(skip, len(live) - 1)]  # skip=1: the expiry after the nearest
-    chain = session.api("option-chain-v3?type=Indices&symbol=NIFTY&expiry=%s" % expiry.strftime("%d-%b-%Y"))
-    rec = chain.get("records") or {}
+def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=OPT_MIN_BARS, skip=0, index="NIFTY", cw=None):
+    cw = cw or chain_walls(session, now, index, skip)  # skip=1: the expiry after the nearest
+    expiry, rows = cw["expiry"], cw["rows"]
+    rec = {"underlyingValue": cw["spot"]}
     side = nifty_direction(market) if market else None
-    rows = rec.get("data") or []
-    ce_oi = sum((r.get("CE") or {}).get("openInterest") or 0 for r in rows)
-    pe_oi = sum((r.get("PE") or {}).get("openInterest") or 0 for r in rows)
-    wall = lambda t: max(rows, key=lambda r: (r.get(t) or {}).get("openInterest") or 0)["strikePrice"] if rows else None
-    chain_stats = {"pcr": pe_oi / ce_oi if ce_oi else None, "ce_wall": wall("CE"), "pe_wall": wall("PE")}
+    chain_stats = {"pcr": cw["pcr"], "ce_wall": cw["ce_wall"], "pe_wall": cw["pe_wall"]}
     out = []
     for row in rows:
         for typ in ("CE", "PE"):
@@ -200,7 +301,10 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks = [("Supertrend (7, 0.8) up", fast[-1][1] is True), ("Supertrend (7, 1.6) up", slow[-1][1] is True),
                               ("RSI (14) above 50", r[-1] is not None and r[-1] > 50),
                               ("SMI above signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
-                              ("NIFTY agrees", side == typ), ("inside the entry window", in_window(now, cfg))]
+                              ("%s agrees" % index, side == typ), ("inside the entry window", in_window(now, cfg))]
+                    checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
+                    checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
+                                   (leg.get("openInterest") or 0) >= cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"])))
                     item.update(checks=checks, bars=len(bars), close=bars[-1][4], stop=int(slow[-1][0] * 20) / 20.0,
                                 rsi=r[-1] or 0, smi=s[-1] or 0, signal=sg[-1] or 0, bar=bars[-1][0].strftime("%H:%M"),
                                 studies=piyush.studies(bars)[0])
@@ -209,6 +313,9 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     if item["pass"] and lot:
                         risk = item["close"] - item["stop"]
                         lots = int(cfg["max_loss_per_trade_usd"] // (risk * lot)) if risk > 0 else 0
+                        if lots < 1:
+                            item["pass"] = False
+                            item["checks"].append(("1 lot fits the max loss", False))
                         lots = min(lots, int(cfg["budget"] * (1 - cfg["cash_buffer_pct"] / 100.0) // (item["close"] * lot)),
                                    int(cfg.get("max_option_lots", 1)))
                         item.update(risk=risk, target=round(item["close"] + 2 * risk, 2), lots=lots,
@@ -253,7 +360,12 @@ def main(argv=None):
     p.add_argument("--new-only", action="store_true", help="only signals not reported earlier today")
     p.add_argument("--min-confirm", type=int, default=None,
                    help="stocks also need this many of the 5 confirmations (default: config pk_min_confirm, 0)")
+    p.add_argument("--index", default="NIFTY", choices=sorted(INDEXES),
+                   help="index whose options to scan (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY); its own chart picks the side")
+    p.add_argument("--short", action="store_true",
+                   help="stocks: look for intraday shorts (the mirror condition, NIFTY down) instead of buys")
     p.add_argument("--config", default="trader/config.json")
+    p.add_argument("--journal", default=JOURNAL)
     p.add_argument("--state", default=STATE)
     p.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
@@ -265,6 +377,14 @@ def main(argv=None):
     if a.min_confirm is None:
         a.min_confirm = int(cfg.get("pk_min_confirm", 0))
     today = now.date().isoformat()
+    # daily limits from the journal: what today's closed trades left of the daily loss and the trade count
+    day_pnl, day_n = day_so_far(today, a.journal)
+    left = float(cfg.get("max_daily_loss_usd", cfg["max_loss_per_trade_usd"])) + min(day_pnl, 0)
+    day_note = "today so far: %d trade(s), P&L Rs %s; daily loss left Rs %s of %s, trades left %d of %d" % (
+        day_n, "{:+,.0f}".format(day_pnl), "{:,.0f}".format(max(left, 0)), "{:,.0f}".format(cfg.get("max_daily_loss_usd", 0)),
+        max(int(cfg.get("max_trades_per_day", 99)) - day_n, 0), int(cfg.get("max_trades_per_day", 99)))
+    day_blocked = left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99))
+    cfg["max_loss_per_trade_usd"] = max(min(float(cfg["max_loss_per_trade_usd"]), left), 0)
     st = load_state(a.state)
     seen = st.get("alerted", {}).get(today, [])
     session = trader_market.NSESession()
@@ -280,6 +400,17 @@ def main(argv=None):
         else:
             syms = nifty200(session, st, today)
         market = piyush.evaluate("NIFTY 50", piyush.fetch_bars(piyush.INDEX), now)
+        idx_market = market if a.index == "NIFTY" else piyush.evaluate(INDEXES[a.index][1], piyush.fetch_bars(INDEXES[a.index][0]), now)
+        try:
+            cw = chain_walls(session, now, a.index, 1 if a.next_expiry else 0)
+        except Exception:
+            cw = None
+        nifty_cw = cw if a.index == "NIFTY" else None
+        if nifty_cw is None and not a.no_stocks:
+            try:
+                nifty_cw = chain_walls(session, now, "NIFTY")
+            except Exception:
+                nifty_cw = None
     except Exception as e:
         print("pk.py: %s" % e, file=sys.stderr)
         return 1
@@ -304,36 +435,52 @@ def main(argv=None):
             failed += 1
             continue
         scanned += 1
-        cps, warn = piyush.checkpoints(ev, market, cfg, now)
+        if a.short:
+            cps, warn = short_checkpoints(ev, market, cfg, now)
+        else:
+            cps, warn = piyush.checkpoints(ev, market, cfg, now)
         if all(c[1] for c in cps):
+            pl = short_plan(ev, cfg) if a.short else piyush.plan(ev, cfg)
+            g = guards("stock", "short" if a.short else "long", (nifty_cw or {}).get("spot"), nifty_cw, cfg, pl)
+            if not all(ok for _, ok, _ in g) or day_blocked:
+                continue
             sc = piyush.confirm_score(ev)
+            if a.short:  # confirmations point the other way for a short: count the ones that are off
+                sc = (sum(1 for _, ok, _ in ev.get("studies") or [] if ok is False), sc[1])
             if sc[0] >= a.min_confirm:
-                passes.append({"symbol": sym, "ev": ev, "warnings": warn, "plan": piyush.plan(ev, cfg), "confirm": sc})
+                passes.append({"symbol": sym, "ev": ev, "warnings": warn, "plan": pl, "confirm": sc})
     # most confirmations first, then fewest warnings, then the tightest stop as a share of the price
     passes.sort(key=lambda p: (-p["confirm"][0], len(p["warnings"]), p["plan"]["risk"] / p["plan"]["entry"]))
     opts = None
     if not a.no_options:
         lo, hi = (float(x) for x in a.premium.split("-"))
         try:
-            opts = option_scan(session, market, now, lo, hi, cfg, nifty_lot(session, st, today), a.sides, a.min_option_bars, 1 if a.next_expiry else 0)
+            opts = option_scan(session, idx_market, now, lo, hi, cfg, nifty_lot(session, st, today, a.index), a.sides,
+                               a.min_option_bars, 1 if a.next_expiry else 0, a.index, cw)
+            if day_blocked:
+                for o in opts["options"]:
+                    if o.get("pass"):
+                        o["pass"] = False
+                        o["checks"].append(("daily limits leave room", False))
         except Exception as e:
             opts = {"error": str(e)}
     opt_pass = [o for o in (opts or {}).get("options", []) if o.get("pass")]
-    keys = ["S:" + p["symbol"] for p in passes] + ["O:%s%s" % (o["strike"], o["type"]) for o in opt_pass]
+    okey = lambda o: "O:%s%s%s" % ("" if a.index == "NIFTY" else a.index + ":", o["strike"], o["type"])
+    keys = [("X:" if a.short else "S:") + p["symbol"] for p in passes] + [okey(o) for o in opt_pass]
     new = [k for k in keys if k not in seen]
     st.setdefault("alerted", {})[today] = sorted(set(seen) | set(keys))
     st["alerted"] = {d: v for d, v in st["alerted"].items() if d >= (now.date() - datetime.timedelta(days=7)).isoformat()}
     save_state(a.state, st)
     if a.new_only:
-        passes = [p for p in passes if "S:" + p["symbol"] in new]
-        opt_pass_new = [o for o in opt_pass if "O:%s%s" % (o["strike"], o["type"]) in new]
+        passes = [p for p in passes if ("X:" if a.short else "S:") + p["symbol"] in new]
+        opt_pass_new = [o for o in opt_pass if okey(o) in new]
     else:
         opt_pass_new = opt_pass
 
     if a.json:
         print(json.dumps({"now": now.isoformat(), "scanned": scanned, "failed": failed,
                           "passes": [dict(p, ev=dict(p["ev"], bar=p["ev"]["bar"].isoformat())) for p in passes],
-                          "options": opts, "new": new}, indent=2, default=str))
+                          "options": opts, "new": new, "day": day_note, "day_blocked": day_blocked}, indent=2, default=str))
         return 0 if (passes or opt_pass_new) else 1
 
     m = market
@@ -343,29 +490,46 @@ def main(argv=None):
           % (m["close"], m["bar"].strftime("%H:%M"), "up" if m["st_fast"][1] else "down", "up" if m["st_slow"][1] else "down",
              m["rsi"], m["smi"], m["signal"],
              {"CE": "up: calls", "PE": "down: puts", None: "mixed: no side"}[nifty_direction(m)]))
-    label = "New stocks passing all 7 checkpoints" if a.new_only else "Stocks passing all 7 checkpoints"
+    if a.index != "NIFTY":
+        im = idx_market
+        print("%s %.2f (bar %s): Supertrends %s/%s, RSI %.2f, SMI %.2f vs signal %.2f -> %s"
+              % (INDEXES[a.index][1], im["close"], im["bar"].strftime("%H:%M"), "up" if im["st_fast"][1] else "down",
+                 "up" if im["st_slow"][1] else "down", im["rsi"], im["smi"], im["signal"],
+                 {"CE": "up: calls", "PE": "down: puts", None: "mixed: no side"}[nifty_direction(im)]))
+    print("Daily limits (journal): %s%s" % (day_note, "  -> NO NEW TRADES TODAY" if day_blocked else ""))
+    if nifty_cw:
+        print("Guards: NIFTY %.0f, call-OI wall %s, put-OI wall %s; no long/call within %.2f%% under the call wall, no put within"
+              " %.2f%% over the put wall; stocks need a stop %.2f%%+ away and a 2R target worth %.0fx the charges"
+              % (nifty_cw["spot"] or 0, nifty_cw["ce_wall"], nifty_cw["pe_wall"],
+                 cfg.get("pk_oi_wall_gap_pct", GUARD_DEFAULTS["pk_oi_wall_gap_pct"]), cfg.get("pk_oi_wall_gap_pct", GUARD_DEFAULTS["pk_oi_wall_gap_pct"]),
+                 cfg.get("pk_min_stop_pct", GUARD_DEFAULTS["pk_min_stop_pct"]), cfg.get("pk_min_reward_charges", GUARD_DEFAULTS["pk_min_reward_charges"])))
+    what = "shorts (MIS sell)" if a.short else "stocks"
+    label = ("New %s passing all checkpoints and guards" if a.new_only else "%s passing all checkpoints and guards") % what
+    label = label[0].upper() + label[1:]
     print("\n%s: %d" % (label, len(passes)))
     for p in passes:
         pl, ev = p["plan"], p["ev"]
-        print("  %-11s Rs %9.2f  stop %.2f  target %.2f  risk %.2f  %d sh = Rs %s, max loss Rs %s  (RSI %.1f, SMI %.1f)"
+        print("  %-11s Rs %9.2f  stop %.2f  target %.2f  risk %.2f  %d sh = Rs %s, max loss Rs %s, charges ~Rs %.0f  (RSI %.1f, SMI %.1f)"
               "  confirm %d/%d [%s]%s"
               % (p["symbol"], pl["entry"], pl["stop"], pl["target"], pl["risk"], pl["qty"], "{:,.0f}".format(pl["cost"]),
-                 "{:,.0f}".format(pl["max_loss"]), ev["rsi"], ev["smi"], p["confirm"][0], p["confirm"][1], short_studies(ev["studies"]),
-                 ("  note: " + "; ".join(p["warnings"])) if p["warnings"] else ""))
+                 "{:,.0f}".format(pl["max_loss"]), pl.get("charges", 0), ev["rsi"], ev["smi"], p["confirm"][0], p["confirm"][1],
+                 short_studies(ev["studies"]), ("  note: " + "; ".join(p["warnings"])) if p["warnings"] else ""))
+    if a.short and passes and not cfg.get("allow_short"):
+        print("  (shorting is off in trader/config.json, allow_short: false; these are for information until you switch it on)")
     if opts is not None:
         if "error" in opts:
-            print("\nNIFTY options: %s" % opts["error"])
+            print("\n%s options: %s" % (a.index, opts["error"]))
         else:
-            print("\nNIFTY options, expiry %s, spot %s, premium Rs %s, side %s:"
-                  % (opts["expiry"], opts["spot"], a.premium, opts["side"] or "none (NIFTY mixed): none can pass"))
+            print("\n%s options, expiry %s, spot %s, premium Rs %s, lot %s, side %s:"
+                  % (a.index, opts["expiry"], opts["spot"], a.premium, st.get("lot"), opts["side"] or "none (index mixed): none can pass"))
             print("  chain: put-call ratio (OI) %s, most call OI (resistance) at %s, most put OI (support) at %s"
                   % ("%.2f" % opts["pcr"] if opts.get("pcr") else "n/a", opts.get("ce_wall"), opts.get("pe_wall")))
             for o in opts["options"]:
                 if o.get("checks"):
                     n = sum(ok for _, ok in o["checks"])
-                    line = "  %s %s  LTP %.2f  chart %s Rs %.2f: %d of 6 checkpoints%s\n      confirm %d/%d [%s]  IV %s  OI %s (change %s)" % (
-                        o["strike"], o["type"], o["ltp"], o["bar"], o["close"], n,
-                        " " + ", ".join(nm for nm, ok in o["checks"] if not ok) + " fail" if n < 6 else "",
+                    line = "  %s %s  LTP %.2f  chart %s Rs %.2f: %d of %d checkpoints%s\n      confirm %d/%d [%s]  IV %s  OI %s (change %s)" % (
+                        o["strike"], o["type"], o["ltp"], o["bar"], o["close"], n, len(o["checks"]),
+                        " " + ", ".join(nm for nm, ok in o["checks"] if not ok) + " fail" if n < len(o["checks"]) else "",
                         o["confirm"][0], o["confirm"][1], short_studies(o["studies"]), o.get("iv"),
                         "{:,}".format(o["oi"]) if o.get("oi") is not None else "n/a",
                         "{:+,}".format(o["oi_change"]) if o.get("oi_change") is not None else "n/a")
@@ -377,10 +541,10 @@ def main(argv=None):
                 else:
                     print("  %s %s  LTP %.2f  %s" % (o["strike"], o["type"], o["ltp"], o.get("error") or
                           "only %d five-minute bars today: indicators not ready" % o.get("bars", 0)))
-    bits = ["NIFTY %s %s %.1f SL %.1f" % (o["strike"], o["type"], o["close"], o["stop"]) for o in opt_pass_new]
+    bits = ["%s %s %s %.1f SL %.1f" % (a.index, o["strike"], o["type"], o["close"], o["stop"]) for o in opt_pass_new]
     bits += ["%s %.2f SL %.2f T %.2f" % (p["symbol"], p["plan"]["entry"], p["plan"]["stop"], p["plan"]["target"]) for p in passes]
     more = len(bits) - 3
-    summary = ("PK buy: " + " | ".join(bits[:3]) + (" | +%d more" % more if more > 0 else "")) if bits else "PK: no new signal"
+    summary = (("PK sell: " if a.short and passes and not opt_pass_new else "PK: " if a.short else "PK buy: ") + " | ".join(bits[:3]) + (" | +%d more" % more if more > 0 else "")) if bits else "PK: no new signal"
     print("\n%s\nA checkpoint pass is a rule check, not a promise; nothing was placed." % (
         "SUMMARY " + (summary if len(summary) <= 190 else summary[:186] + "...")))
     return 0 if bits else 1

@@ -101,3 +101,32 @@ again after that.
   (Customize > Connectors > tool permissions). Never set an order tool to "Always allow".
 - No options, margin, short selling or leverage unless the config allows it and the user confirms.
 - Broker keys live in environment variables or the Claude Desktop config, never in the chat.
+
+## Guards and modes added 10 Dec 2026 (from the trade journal)
+
+Every stock and option now also has to pass these, all set in `trader/config.json`:
+
+- **Entry window 10:00-14:45** (`no_entries_before`, `no_entries_after`). The 9:30-9:45 signals of
+  11 Nov, 25 Nov (7 of 7 stopped out) and 10 Dec (DMART) reversed within 20 minutes.
+- **Room to the OI wall** (`pk_oi_wall_gap_pct`, 0.15%): no buy or call within 0.15% under the
+  biggest call-OI strike (26000 on 10 Dec), no put within 0.15% over the biggest put-OI strike.
+- **Stocks: stop at least 0.25% away** (`pk_min_stop_pct`) and **a 2R target worth 3x the
+  round-trip charges** (`pk_min_reward_charges`); charges are estimated per trade and printed.
+- **Options: open interest 5,000+** (`pk_min_option_oi`), so thin strikes are skipped.
+- **Daily limits from `trader/journal.csv`**: today's losses shrink the max loss per trade to what
+  is left of `max_daily_loss_usd`; at the limit or at `max_trades_per_day`, nothing passes.
+
+New modes:
+
+```
+python3 "${CLAUDE_SKILL_DIR}/pk.py" scan --short            # intraday shorts: the mirror condition, NIFTY down
+python3 "${CLAUDE_SKILL_DIR}/pk.py" scan --index BANKNIFTY --no-stocks --premium 150-400
+python3 "${CLAUDE_SKILL_DIR}/pk.py" scan --index FINNIFTY --no-stocks
+python3 "${CLAUDE_SKILL_DIR}/pk.py" scan --index MIDCPNIFTY --no-stocks
+```
+
+`--short` lists stocks whose own chart is fully down (both Supertrends red, RSI under 50, SMI under
+its signal) while NIFTY is down, with the stop at the Supertrend (7, 1.6) line above the price and a
+2R target below. Shorting stays off (`allow_short: false`) until you switch it on; MIS only, buy back
+by 15:10. `--index` scans that index's options against its own 5-minute chart, OI walls and lot
+(BANKNIFTY 30, FINNIFTY 60, MIDCPNIFTY 120). `tools/watch_option.py` takes `--index` too.
