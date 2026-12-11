@@ -440,7 +440,7 @@ def all_studies(o, h, l, c, v, days=None):
     av = sum(v[-21:-1]) / 20 if len(v) > 21 else 0
     if av:
         add("volume", "Volume vs 20-bar avg", "%.1fx" % (v[-1] / av), 0)
-    if days is not None:
+    if days is not None and sum(v[-20:]) > 0:  # indices carry no volume, so no VWAP for them
         vw = vwap(h, l, c, v, days)[-1]
         add("volume", "VWAP (today)", "%.2f" % vw, 1 if x > vw else -1)
 
