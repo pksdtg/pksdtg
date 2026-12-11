@@ -1,11 +1,11 @@
 [
  {
   "symbol": "ETERNAL",
-  "qty": 200,
+  "qty": 100,
   "entry": 402.0,
   "stop": 383.0,
   "target": 440.0,
   "intraday": false,
-  "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383"
+  "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383; 100 sold 11 Dec"
  }
 ]
