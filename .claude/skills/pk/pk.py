@@ -383,7 +383,10 @@ def main(argv=None):
     day_note = "today so far: %d trade(s), P&L Rs %s; daily loss left Rs %s of %s, trades left %d of %d" % (
         day_n, "{:+,.0f}".format(day_pnl), "{:,.0f}".format(max(left, 0)), "{:,.0f}".format(cfg.get("max_daily_loss_usd", 0)),
         max(int(cfg.get("max_trades_per_day", 99)) - day_n, 0), int(cfg.get("max_trades_per_day", 99)))
-    day_blocked = left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99))
+    target = float(cfg.get("daily_profit_target", 0) or 0)
+    if target > 0:
+        day_note += "; profit target Rs %s%s" % ("{:,.0f}".format(target), " (REACHED)" if day_pnl >= target else "")
+    day_blocked = left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99)) or (target > 0 and day_pnl >= target)
     cfg["max_loss_per_trade_usd"] = max(min(float(cfg["max_loss_per_trade_usd"]), left), 0)
     st = load_state(a.state)
     seen = st.get("alerted", {}).get(today, [])

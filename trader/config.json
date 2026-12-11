@@ -1,13 +1,13 @@
 {
   "market": "NSE",
-  "budget": 100000,
-  "max_loss_per_trade_usd": 2000,
-  "max_daily_loss_usd": 2000,
-  "max_order_usd": 90000,
-  "max_position_pct": 75,
+  "budget": 80000,
+  "max_loss_per_trade_usd": 1000,
+  "max_daily_loss_usd": 1600,
+  "max_order_usd": 72000,
+  "max_position_pct": 90,
   "cash_buffer_pct": 10,
   "max_trades_per_day": 3,
-  "min_reward_risk": 1.0,
+  "min_reward_risk": 2.0,
   "paper": true,
   "max_option_lots": 1,
   "no_entries_before": "10:00",
@@ -15,5 +15,6 @@
   "pk_oi_wall_gap_pct": 0.15,
   "pk_min_stop_pct": 0.25,
   "pk_min_reward_charges": 3.0,
-  "allow_short": false
+  "allow_short": false,
+  "daily_profit_target": 2400
 }
