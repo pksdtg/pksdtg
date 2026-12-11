@@ -36,7 +36,8 @@ candles = ns["candles"]
 
 IST = dt.timedelta(hours=5, minutes=30)
 for sym in a.symbols:
-    ys = urllib.parse.quote(pk.trader_market.nse_yahoo(sym.upper()), safe=".^-")
+    yname = pk.INDEXES[sym.upper()][0] if sym.upper() in pk.INDEXES else pk.trader_market.nse_yahoo(sym.upper())
+    ys = urllib.parse.quote(yname, safe=".^-")
     rng = "1y" if a.interval == "1d" else "5d"
     req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%s?range=%s&interval=%s" % (ys, rng, a.interval),
                                  headers={"User-Agent": pk.piyush.UA})
