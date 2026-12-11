@@ -11,3 +11,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-11,NIFTY 22-Dec-2026 25400 PE,buy,130 (2 lots),135.00,133.60 / 135.00,-91,entered at 7/8 (option RSI not yet above 50) after the global selloff; NIFTY bounced from 25639,1 lot sold 133.60 when the setup fell to 5/8; 2nd lot sold 135 (break-even)
 2026-12-11,NIFTY 22-Dec-2026 26100 CE (7 of 8 lots),buy,455 (7 lots),116.00,113.00,-1365,pk 8/8 call pass (12:00 bar),bought 8 lots vs 1-lot plan; Rs 2,000 rule hit within minutes so 7 lots cut; 1 lot still open (SL 103.50)
 2026-12-11,NIFTY 22-Dec-2026 26100 CE (last of 8 lots),buy,65 (1 lot),116.00,132.00,1040,pk 8/8 call pass (12:00 bar),SL trailed 103.50 -> 108; exited near the 26000 call-OI resistance
+2026-12-11,LLOYDSENGG,buy,300,81.10,81.72,186,pk 7 checkpoints with 5/5 confirm (entered while waiting on NIFTY),NIFTY turned up at 11:45; SL moved to entry; sold near the 82.06 target
