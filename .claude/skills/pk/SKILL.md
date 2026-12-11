@@ -130,3 +130,23 @@ its signal) while NIFTY is down, with the stop at the Supertrend (7, 1.6) line a
 2R target below. Shorting stays off (`allow_short: false`) until you switch it on; MIS only, buy back
 by 15:10. `--index` scans that index's options against its own 5-minute chart, OI walls and lot
 (BANKNIFTY 30, FINNIFTY 60, MIDCPNIFTY 120). `tools/watch_option.py` takes `--index` too.
+
+## Chart patterns, candlesticks and studies (added 11 Dec 2026)
+
+- `tools/pattern_scan.py` (daily bars, 1-2 day holds): 20 chart patterns with entry level, stop and
+  measured-move target, bullish (cup and handle, 52-week high, flat base, ascending triangle, double
+  bottom, inverse head and shoulders, falling wedge, bull rectangle, bull flag, bull pennant,
+  symmetrical-triangle breakout) and bearish (double top, head and shoulders, rising wedge, bear
+  rectangle, bear flag, bear pennant, descending triangle, symmetrical-triangle breakdown); 15
+  candlestick signals (hammer, engulfing, piercing, morning/evening star, three soldiers/crows,
+  marubozu, shooting star, hanging man, dark cloud, doji). Bearish picks show the put.
+  `python3 -I tools/pattern_scan.py .claude/skills/pk/pk.py --all --capital 80000 [--side long|short]`
+- `studies.py` (this folder): about 33 indicators with a bullish/bearish vote each: SMA/EMA,
+  Supertrend, Parabolic SAR, Ichimoku, Williams Alligator, ADX/DI, Aroon, Vortex, MACD, TRIX, RSI,
+  Stochastic, Stochastic RSI, CCI, Williams %R, ROC, Ultimate Oscillator, Elder ray, Balance of Power,
+  Bollinger (with squeeze), Keltner, ATR bands and ATR stops, Donchian, OBV, Chaikin Money Flow,
+  MFI, volume ratio, VWAP (5-minute), classic pivots. Pattern picks are scored with these votes.
+- `tools/study_check.py`: every study on named symbols:
+  `python3 -I tools/study_check.py .claude/skills/pk/pk.py SBIN DEVYANI [--interval 5m]`
+pk's own checkpoints (Supertrend 7/0.8 and 7/1.6, RSI, SMI, NIFTY, window, max loss) are unchanged;
+the studies are extra confirmation, not new pass/fail rules.
