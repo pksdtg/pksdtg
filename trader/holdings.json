@@ -10,11 +10,11 @@
  },
  {
   "symbol": "DEVYANI",
-  "qty": 179,
+  "qty": 125,
   "entry": 129.5,
   "stop": 123.7,
   "target": 135.5,
   "intraday": false,
-  "note": "CNC 1-2 day hold, bought 11 Dec; cup and handle breakout 128.81, volume 2.7x; GTT SL 123.70; 175 sold 128.50 on 11 Dec (size cut to the Rs 1,000 limit); exit rest if the close is below 128.81"
+  "note": "CNC 1-2 day hold, bought 300 (not 354) on 11 Dec; cup and handle breakout 128.81, volume 2.7x; GTT SL 123.70; 175 sold 128.50 on 11 Dec (size cut to the Rs 1,000 limit); exit rest if the close is below 128.81"
  }
 ]

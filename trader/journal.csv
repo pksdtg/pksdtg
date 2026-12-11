@@ -12,4 +12,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-11,NIFTY 22-Dec-2026 26100 CE (7 of 8 lots),buy,455 (7 lots),116.00,113.00,-1365,pk 8/8 call pass (12:00 bar),bought 8 lots vs 1-lot plan; Rs 2,000 rule hit within minutes so 7 lots cut; 1 lot still open (SL 103.50)
 2026-12-11,NIFTY 22-Dec-2026 26100 CE (last of 8 lots),buy,65 (1 lot),116.00,132.00,1040,pk 8/8 call pass (12:00 bar),SL trailed 103.50 -> 108; exited near the 26000 call-OI resistance
 2026-12-11,LLOYDSENGG,buy,300,81.10,81.72,186,pk 7 checkpoints with 5/5 confirm (entered while waiting on NIFTY),NIFTY turned up at 11:45; SL moved to entry; sold near the 82.06 target
-2026-12-11,DEVYANI (175 of 354),buy,175,129.50,128.50,-175,cup and handle breakout 128.81 (daily pattern scan),size cut to the new Rs 1,000 limit; price slipped under the breakout; 179 still held CNC
+2026-12-11,DEVYANI (175 of 300),buy,175,129.50,128.50,-175,cup and handle breakout 128.81 (daily pattern scan),size cut to the new Rs 1,000 limit; price slipped under the breakout; 125 still held CNC
