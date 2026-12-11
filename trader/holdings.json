@@ -7,5 +7,14 @@
   "target": 440.0,
   "intraday": false,
   "note": "CNC 1-2 day hold; pattern scan 9 Dec (52w high, flat base, asc triangle); stop below breakout 383; 100 sold 11 Dec"
+ },
+ {
+  "symbol": "DEVYANI",
+  "qty": 354,
+  "entry": 129.5,
+  "stop": 123.7,
+  "target": 135.5,
+  "intraday": false,
+  "note": "CNC 1-2 day hold, bought 11 Dec; cup and handle breakout 128.81, volume 2.7x; GTT SL 123.70"
  }
 ]
