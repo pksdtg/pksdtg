@@ -15,3 +15,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-11,DEVYANI (175 of 300),buy,175,129.50,128.50,-175,cup and handle breakout 128.81 (daily pattern scan),size cut to the new Rs 1,000 limit; price slipped under the breakout; 125 still held CNC
 2026-12-14,DEVYANI (last 125 of 300),buy,125,129.50,127.20,-287.5,cup and handle breakout 128.81 (daily pattern scan),breakout failed (two closes under 128.81; PSAR flipped); exited per plan
 2026-12-14,NIFTY 22-Dec-2026 26200 CE,buy,65 (1 lot),123.50,120.00,-227.5,entered at 6/8 before a pk pass (NIFTY under the 26000 call-OI wall),exited when NIFTY 5-min turned bearish and breadth was weak
+2026-12-14,NIFTY 22-Dec-2026 25600 PE,buy,65 (1 lot),110.50,97.20,-864.5,pk 8/8 put pass (11:30 bar; NIFTY under 25900),NIFTY bounced to 25900+ and the 5-min side turned mixed; SL hit
