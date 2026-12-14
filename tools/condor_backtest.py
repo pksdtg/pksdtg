@@ -9,6 +9,8 @@ points further. Exits checked on daily closes: profit take, stop on a multiple o
 credit, stop on a rupee loss, else settle at the expiry close.
 
   python3 -I tools/condor_backtest.py [--k 1.0 1.5 2.0] [--wing 200] [--lot 65]
+  nifty.algo reel rule: --mode vix --k 1.0 --wing 200 --entry-day 4   (add --trading-days for the
+  stricter price that leaves weekend decay out; the truth sits between the two)
 """
 import argparse, datetime as dt, json, math, urllib.request
 
@@ -20,6 +22,11 @@ ap.add_argument("--slip", type=float, default=1.0, help="rupees per unit per leg
 ap.add_argument("--charges", type=float, default=250.0, help="rupees per condor round trip")
 ap.add_argument("--range", default="2y")
 ap.add_argument("--max-vix", type=float, default=None, help="skip weeks when India VIX is above this at entry")
+ap.add_argument("--mode", choices=["pct", "vix"], default="pct",
+                help="pct: --k is percent out of the money; vix: --k multiplies the VIX range S*VIX*sqrt(days/365)")
+ap.add_argument("--entry-day", type=int, default=1, help="entry weekday, 0=Mon ... 4=Fri; expiry is the next Tuesday")
+ap.add_argument("--trading-days", action="store_true",
+                help="time to expiry in trading days / 252 instead of calendar days / 365 (no weekend decay in the price)")
 ap.add_argument("--weeks", action="store_true", help="print every week of the main rule")
 a = ap.parse_args()
 
@@ -52,6 +59,12 @@ def bs(S, K, T, iv, typ):
     return c if typ == "C" else c - S + K * math.exp(-R * T)
 
 
+def tyears(d0, d1):
+    if a.trading_days:
+        return sum(1 for x in days if d0 < x <= d1) / 252.0
+    return (d1 - d0).days / 365.0
+
+
 def condor(S, T, vix, sp, lp, sc, lc):
     """Value per unit of short (sp put, sc call) minus long wings; puts carry skew."""
     v = vix / 100.0
@@ -61,9 +74,8 @@ def condor(S, T, vix, sp, lp, sc, lc):
 
 def weeks():
     out = []
-    tues = [d for d in days if d.weekday() == 1]
-    for d in tues:
-        nxt = d + dt.timedelta(days=7)
+    for d in [d for d in days if d.weekday() == a.entry_day]:
+        nxt = d + dt.timedelta(days=(1 - d.weekday()) % 7 or 7)
         exp = max((x for x in days if x <= nxt), default=None)
         if exp is None or exp <= d or nxt > days[-1]:
             continue
@@ -77,10 +89,14 @@ def run(k, profit_take=None, stop_mult=None, stop_rs=None, verbose=False):
         if a.max_vix and V[d] > a.max_vix:
             continue
         S = N[d]
-        sp = round(S * (1 - k / 100) / 50) * 50
-        sc = round(S * (1 + k / 100) / 50) * 50
+        if a.mode == "vix":  # strikes just outside spot +- k * S * VIX * sqrt(calendar days / 365)
+            half = k * S * V[d] / 100 * math.sqrt((exp - d).days / 365.0)
+            sp, sc = math.floor((S - half) / 50) * 50, math.ceil((S + half) / 50) * 50
+        else:
+            sp = round(S * (1 - k / 100) / 50) * 50
+            sc = round(S * (1 + k / 100) / 50) * 50
         lp, lc = sp - a.wing, sc + a.wing
-        T = (exp - d).days / 365.0
+        T = tyears(d, exp)
         credit = condor(S, T, V[d], sp, lp, sc, lc) - 4 * a.slip
         if credit <= 0:
             continue
@@ -92,7 +108,7 @@ def run(k, profit_take=None, stop_mult=None, stop_rs=None, verbose=False):
                 Sx = N[x]
                 exit_v = (max(sp - Sx, 0) - max(lp - Sx, 0) + max(Sx - sc, 0) - max(Sx - lc, 0))
                 break
-            val = condor(N[x], (exp - x).days / 365.0, V[x], sp, lp, sc, lc) + 4 * a.slip
+            val = condor(N[x], tyears(x, exp), V[x], sp, lp, sc, lc) + 4 * a.slip
             pnl = (credit - val) * a.lot
             if profit_take and val <= credit * (1 - profit_take):
                 exit_v, why, when = val, "profit", x
@@ -131,7 +147,7 @@ rules = [("hold to expiry", {}),
          ("50% profit + Rs 2,000 stop", {"profit_take": 0.5, "stop_rs": 2000}),
          ("50% profit + Rs 3,000 stop", {"profit_take": 0.5, "stop_rs": 3000})]
 for k in a.k:
-    print("Short strikes %.1f%% out of the money:" % k)
+    print(("Short strikes outside %.2fx the VIX range:" if a.mode == "vix" else "Short strikes %.1f%% out of the money:") % k)
     for name, kw in rules:
         s = stats(run(k, **kw))
         print("  %-28s weeks %3d  win %4.0f%%  total %+8.0f  avg %+6.0f  avg win %+5.0f  avg loss %+6.0f  worst %+7.0f  max drawdown %6.0f"
