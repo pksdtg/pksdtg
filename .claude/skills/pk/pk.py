@@ -99,7 +99,15 @@ INDEXES = {"NIFTY": ("^NSEI", "NIFTY 50"), "BANKNIFTY": ("^NSEBANK", "NIFTY BANK
 GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% under the biggest call-OI strike (put: over the put wall)
                   "pk_min_stop_pct": 0.25,      # stocks: a stop closer than 0.25% is noise plus charges
                   "pk_min_reward_charges": 3.0,  # stocks: the 2R target must earn 3x the round-trip charges
-                  "pk_min_option_oi": 5000}      # options: thin contracts (wide spreads, hard exits) are skipped
+                  "pk_min_option_oi": 5000,     # options: thin contracts (wide spreads, hard exits) are skipped
+                  "pk_min_nifty_adx": 20}       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+
+
+def adx_check(market, cfg, index="NIFTY"):
+    """(name, ok): the index's 5-minute ADX (14) shows a trend, not a range."""
+    need = float(cfg.get("pk_min_nifty_adx", GUARD_DEFAULTS["pk_min_nifty_adx"]))
+    v = (market or {}).get("adx")
+    return ("%s 5-min ADX %s (%.0f+ = trending)" % (index, "n/a" if v is None else "%.1f" % v, need), v is not None and v >= need)
 
 
 # ---------------------------------------------------------------- inputs
@@ -303,6 +311,7 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                               ("SMI above signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
                               ("%s agrees" % index, side == typ), ("inside the entry window", in_window(now, cfg))]
                     checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
+                    checks.append(adx_check(market, cfg, index))
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
                                    (leg.get("openInterest") or 0) >= cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"])))
                     item.update(checks=checks, bars=len(bars), close=bars[-1][4], stop=int(slow[-1][0] * 20) / 20.0,
@@ -502,9 +511,10 @@ def main(argv=None):
     print("Daily limits (journal): %s%s" % (day_note, "  -> NO NEW TRADES TODAY" if day_blocked else ""))
     if nifty_cw:
         print("Guards: NIFTY %.0f, call-OI wall %s, put-OI wall %s; no long/call within %.2f%% under the call wall, no put within"
-              " %.2f%% over the put wall; stocks need a stop %.2f%%+ away and a 2R target worth %.0fx the charges"
+              " %.2f%% over the put wall; options need %s; stocks need a stop %.2f%%+ away and a 2R target worth %.0fx the charges"
               % (nifty_cw["spot"] or 0, nifty_cw["ce_wall"], nifty_cw["pe_wall"],
                  cfg.get("pk_oi_wall_gap_pct", GUARD_DEFAULTS["pk_oi_wall_gap_pct"]), cfg.get("pk_oi_wall_gap_pct", GUARD_DEFAULTS["pk_oi_wall_gap_pct"]),
+                 adx_check(idx_market, cfg, a.index)[0],
                  cfg.get("pk_min_stop_pct", GUARD_DEFAULTS["pk_min_stop_pct"]), cfg.get("pk_min_reward_charges", GUARD_DEFAULTS["pk_min_reward_charges"])))
     what = "shorts (MIS sell)" if a.short else "stocks"
     label = ("New %s passing all checkpoints and guards" if a.new_only else "%s passing all checkpoints and guards") % what

@@ -150,3 +150,6 @@ by 15:10. `--index` scans that index's options against its own 5-minute chart, O
   `python3 -I tools/study_check.py .claude/skills/pk/pk.py SBIN DEVYANI [--interval 5m]`
 pk's own checkpoints (Supertrend 7/0.8 and 7/1.6, RSI, SMI, NIFTY, window, max loss) are unchanged;
 the studies are extra confirmation, not new pass/fail rules.
+
+## ADX guard (added 14 Dec 2026)
+Options also need the index's 5-minute ADX (14) at `pk_min_nifty_adx` (default 20) or more. Under 20 the index is in a range, Supertrend flips back and forth, and option buyers lose to whipsaws and theta. The ADX value shows in the `Guards:` line and as a checkpoint in the option list and in `tools/watch_option.py`. Stocks are not affected.

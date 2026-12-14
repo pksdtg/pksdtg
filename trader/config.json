@@ -16,5 +16,6 @@
   "pk_min_stop_pct": 0.25,
   "pk_min_reward_charges": 3.0,
   "allow_short": false,
-  "daily_profit_target": 2400
+  "daily_profit_target": 2400,
+  "pk_min_nifty_adx": 20
 }

@@ -311,7 +311,7 @@ def evaluate(sym, bars, now):
     extra, band = studies(bars)
     return {"symbol": sym, "bar": last[0], "close": last[4], "st_fast": fast[-1], "st_slow": slow[-1],
             "rsi": r[-1], "smi": s[-1], "signal": sg[-1], "bars_since_fast_flip": flip + 1,
-            "studies": extra, "band_note": band}
+            "studies": extra, "band_note": band, "adx": adx(bars)[0][-1]}
 
 
 def checkpoints(ev, market, cfg, now):
