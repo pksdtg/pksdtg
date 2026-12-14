@@ -1,8 +1,8 @@
 {
   "market": "NSE",
   "budget": 80000,
-  "max_loss_per_trade_usd": 1000,
-  "max_daily_loss_usd": 1600,
+  "max_loss_per_trade_usd": 1500,
+  "max_daily_loss_usd": 2500,
   "max_order_usd": 72000,
   "max_position_pct": 90,
   "cash_buffer_pct": 10,
@@ -16,6 +16,6 @@
   "pk_min_stop_pct": 0.25,
   "pk_min_reward_charges": 3.0,
   "allow_short": false,
-  "daily_profit_target": 2400,
+  "daily_profit_target": 3000,
   "pk_min_nifty_adx": 20
 }
