@@ -153,3 +153,10 @@ the studies are extra confirmation, not new pass/fail rules.
 
 ## ADX guard (added 14 Dec 2026)
 Options also need the index's 5-minute ADX (14) at `pk_min_nifty_adx` (default 20) or more. Under 20 the index is in a range, Supertrend flips back and forth, and option buyers lose to whipsaws and theta. The ADX value shows in the `Guards:` line and as a checkpoint in the option list and in `tools/watch_option.py`. Stocks are not affected.
+
+## 15-minute checkpoint for BANKNIFTY options (added 15 Dec 2026, from Piyush's chart)
+For indexes in `pk_tf15_indexes` (default `["BANKNIFTY"]`) every option gets one or two more checkpoints on 15-minute bars:
+close vs EMA (10), MACD (12, 26, 9) vs its signal, RSI (14) vs 50.
+- The index must agree: for a put, close under EMA 10, MACD under its signal and RSI under 50 (a call needs all three up).
+- The option's own 15-minute chart must be up (close over EMA 10, MACD over signal, RSI over 50), reading whichever of the three its bars allow. NSE gives only today's option ticks, so pk keeps each option's 5-minute bars in `trader/state/optbars/` and the option's 15-minute MACD appears after about two sessions of scanning it.
+The readings print on a `15-min:` line under each option. Add "NIFTY" to the list to use it for NIFTY too.

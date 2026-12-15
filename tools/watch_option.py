@@ -53,6 +53,7 @@ if leg.get("identifier"):
                         ("%s agrees" % a.index, side == a.type), ("inside the entry window", pk.in_window(now, cfg))]
              + [(n, ok) for n, ok, _ in pk.guards("option", "long" if a.type == "CE" else "short", rec.get("underlyingValue"), walls, cfg)]
              + [pk.adx_check(m, cfg, a.index)]
+             + pk.tf15_checks(a.index, a.type, pk.option_bar_cache(leg["identifier"], bars), cfg, now)[0]
              + [("open interest %d+" % cfg.get("pk_min_option_oi", 5000), (leg.get("openInterest") or 0) >= cfg.get("pk_min_option_oi", 5000))]}
 print("%s %.2f (%s bar): side %s | call-OI wall %s, put-OI wall %s" % (a.index, m["close"], m["bar"].strftime("%H:%M"), side, walls["ce_wall"], walls["pe_wall"]))
 if not x or not x.get("checks"):

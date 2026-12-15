@@ -44,6 +44,9 @@ import importlib.util  # noqa: E402
 _spec = importlib.util.spec_from_file_location("piyush", os.path.join(SKILLS, "trader-piyush", "piyush.py"))
 piyush = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(piyush)
+_sspec = importlib.util.spec_from_file_location("pk_studies", os.path.join(HERE, "studies.py"))
+studies_mod = importlib.util.module_from_spec(_sspec)
+_sspec.loader.exec_module(studies_mod)
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 WORKERS = 8  # parallel chart requests in --all mode: about 750 charts in 75 s
 
@@ -100,7 +103,77 @@ GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% unde
                   "pk_min_stop_pct": 0.25,      # stocks: a stop closer than 0.25% is noise plus charges
                   "pk_min_reward_charges": 3.0,  # stocks: the 2R target must earn 3x the round-trip charges
                   "pk_min_option_oi": 5000,     # options: thin contracts (wide spreads, hard exits) are skipped
-                  "pk_min_nifty_adx": 20}       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+                  "pk_min_nifty_adx": 20,
+                  "pk_tf15_indexes": ["BANKNIFTY"]}  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+
+
+def to15(bars, now):
+    """Completed 5-minute bars -> completed 15-minute bars anchored at 09:15."""
+    out = {}
+    for b in bars:
+        m = (b[0].hour * 60 + b[0].minute - 555) // 15 * 15 + 555
+        k = b[0].replace(hour=m // 60, minute=m % 60)
+        o = out.get(k)
+        out[k] = [k, b[1], b[2], b[3], b[4]] if o is None else [k, o[1], max(o[2], b[2]), min(o[3], b[3]), b[4]]
+    return [tuple(v) for k, v in sorted(out.items()) if k + datetime.timedelta(minutes=15) <= now]
+
+
+def tf15_read(bars15, up=True):
+    """(ok or None, text): close vs EMA (10), MACD (12, 26, 9) vs signal, RSI (14) vs 50, using what the bars allow."""
+    c = [b[4] for b in bars15]
+    parts, oks = [], []
+    if len(c) >= 10:
+        e = studies_mod.ema(c, 10)[-1]
+        oks.append(c[-1] > e if up else c[-1] < e)
+        parts.append("close %.2f %s EMA10 %.2f" % (c[-1], ">" if c[-1] > e else "<", e))
+    if len(c) >= 35:
+        m, sg = studies_mod.macd(c)
+        oks.append(m[-1] > sg[-1] if up else m[-1] < sg[-1])
+        parts.append("MACD %.2f vs %.2f" % (m[-1], sg[-1]))
+    if len(c) >= 15:
+        r = studies_mod.rsi(c)[-1]
+        oks.append(r > 50 if up else r < 50)
+        parts.append("RSI %.1f" % r)
+    return (all(oks) if oks else None), ", ".join(parts) or "only %d bars" % len(c)
+
+
+def option_bar_cache(ident, bars):
+    """Keep each option's completed 5-minute bars across days, so its 15-minute MACD can be read."""
+    d = os.path.join("trader", "state", "optbars")
+    path = os.path.join(d, ident.replace("/", "_") + ".json")
+    old = {}
+    try:
+        with open(path) as fh:
+            old = {datetime.datetime.fromisoformat(r[0]): tuple([datetime.datetime.fromisoformat(r[0])] + r[1:]) for r in json.load(fh)}
+    except (OSError, ValueError):
+        pass
+    for b in bars:
+        old[b[0]] = tuple(b)
+    allb = [old[k] for k in sorted(old)][-600:]
+    try:
+        os.makedirs(d, exist_ok=True)
+        with open(path, "w") as fh:
+            json.dump([[b[0].isoformat()] + list(b[1:5]) for b in allb], fh)
+    except OSError:
+        pass
+    return allb
+
+
+def tf15_checks(index, typ, opt_bars, cfg, now, cache={}):
+    """Piyush's 15-minute checkpoint for the indexes in pk_tf15_indexes: the index and the option both agree."""
+    if index not in cfg.get("pk_tf15_indexes", GUARD_DEFAULTS["pk_tf15_indexes"]):
+        return [], None
+    if index not in cache:
+        try:
+            cache[index] = to15(piyush.fetch_bars(INDEXES[index][0]), now)
+        except Exception:
+            cache[index] = []
+    ok, txt = tf15_read(cache[index], up=(typ == "CE"))
+    checks = [("%s 15-min EMA10/MACD/RSI %s" % (index, "up" if typ == "CE" else "down"), ok is True)]
+    ook, otxt = tf15_read(to15(opt_bars, now), up=True)
+    if ook is not None:
+        checks.append(("option 15-min EMA10/MACD/RSI up", ook))
+    return checks, "%s 15m: %s | option 15m: %s" % (index, txt, otxt)
 
 
 def adx_check(market, cfg, index="NIFTY"):
@@ -312,6 +385,8 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                               ("%s agrees" % index, side == typ), ("inside the entry window", in_window(now, cfg))]
                     checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
                     checks.append(adx_check(market, cfg, index))
+                    t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
+                    checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
                                    (leg.get("openInterest") or 0) >= cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"])))
                     item.update(checks=checks, bars=len(bars), close=bars[-1][4], stop=int(slow[-1][0] * 20) / 20.0,
@@ -546,6 +621,8 @@ def main(argv=None):
                         o["confirm"][0], o["confirm"][1], short_studies(o["studies"]), o.get("iv"),
                         "{:,}".format(o["oi"]) if o.get("oi") is not None else "n/a",
                         "{:+,}".format(o["oi_change"]) if o.get("oi_change") is not None else "n/a")
+                    if o.get("tf15"):
+                        line += "\n      15-min: " + o["tf15"]
                     if o.get("pass"):
                         line += "\n      PASS: stop %.2f (Supertrend 7, 1.6), target %.2f, %d lot(s) x %d = Rs %s, max loss Rs %s" % (
                             o["stop"], o["target"], o["lots"], st.get("lot") or 0, "{:,.0f}".format(o["cost"]),

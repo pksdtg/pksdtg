@@ -17,5 +17,8 @@
   "pk_min_reward_charges": 3.0,
   "allow_short": false,
   "daily_profit_target": 3000,
-  "pk_min_nifty_adx": 20
+  "pk_min_nifty_adx": 20,
+  "pk_tf15_indexes": [
+    "BANKNIFTY"
+  ]
 }
