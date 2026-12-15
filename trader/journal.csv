@@ -19,3 +19,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-15,BANKNIFTY 29-Dec-2026 61500 PE (13 of 15 lots),buy,390 (13 lots),148.00,140.00,-3120,pk 9/10 (SMI pending); bought 15 lots vs 1-lot plan,size cut after premium fell through the Rs 1500 limit; 2 lots kept SL 127
 2026-12-15,BANKNIFTY 29-Dec-2026 61500 PE (last 2 of 15 lots),buy,60 (2 lots),148.00,130.73,-1036.5,pk 9/10 (SMI pending),total on the 15 lots Rs -4156.50 as reported by the user
 2026-12-15,NIFTY 29-Dec-2026 26300 CE (short leg),sell,65 (1 lot),132.35,130.90,94.25,bull call spread 25800/26300 re-struck to 25800/26100,short leg bought back; spread now BUY 25800 @353.95 / SELL 26100 @203
+2026-12-15,NIFTY 29-Dec-2026 bull call spread BUY 25800 CE / SELL 26100 CE,buy,65 (1 lot),150.95 (debit),165.20 (est. value at exit),926,Greeks hold idea; 26300 leg swapped for 26100 @203,closed ~13:05; exit prices not given - P&L estimated from NSE bid/ask
