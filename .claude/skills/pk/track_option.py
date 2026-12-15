@@ -18,6 +18,7 @@ import json
 import math
 import os
 import sys
+import urllib.parse
 import urllib.request
 
 SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +32,8 @@ STATE = "trader/state/track_option.json"
 LOT = 65
 RATE, DIV = 0.065, 0.012  # risk-free rate, NIFTY dividend yield (Black-Scholes)
 STEP = 1000
+INDEXES = {"NIFTY": ("^NSEI", "NIFTY 50", 65), "BANKNIFTY": ("^NSEBANK", "NIFTY BANK", 30),
+           "FINNIFTY": ("NIFTY_FIN_SERVICE.NS", "NIFTY FIN SERVICES", 60), "MIDCPNIFTY": ("NIFTY_MID_SELECT.NS", "NIFTY MIDCAP SELECT", 120)}
 
 
 def rs(x):
@@ -56,8 +59,9 @@ def bs_greeks(spot, strike, years, iv, typ):
     return delta, theta, vega
 
 
-def nifty_daily():
-    req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=1y&interval=1d",
+def nifty_daily(ysym="^NSEI"):
+    req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%s?range=1y&interval=1d"
+                                 % urllib.parse.quote(ysym, safe=".^-"),
                                  headers={"User-Agent": piyush.UA})
     r = json.loads(urllib.request.urlopen(req, timeout=30).read())["chart"]["result"][0]
     q = r["indicators"]["quote"][0]
@@ -76,6 +80,8 @@ def main(argv=None):
     ap.add_argument("--type", choices=["CE", "PE"], required=True)
     ap.add_argument("--entry", type=float, required=True)
     ap.add_argument("--lots", type=int, default=1)
+    ap.add_argument("--qty", type=int, help="units held, when not a whole number of lots (overrides --lots)")
+    ap.add_argument("--index", default="NIFTY", choices=sorted(INDEXES))
     ap.add_argument("--max-loss", type=float, help="rupees (default: config max_loss_per_trade_usd)")
     ap.add_argument("--stop", type=float, help="planned stop on the premium (an EVENT when reached)")
     ap.add_argument("--target", type=float, help="planned target on the premium (an EVENT when reached)")
@@ -86,11 +92,13 @@ def main(argv=None):
     ap.add_argument("--events", action="store_true")
     a = ap.parse_args(argv)
     now, cfg = piyush.parse_now(None), piyush.read_config(a.config)
-    qty = a.lots * LOT
+    ysym, label, lot = INDEXES[a.index]
+    qty = a.qty or a.lots * lot
+    a.lots = qty // lot
     max_loss = a.max_loss if a.max_loss is not None else float(cfg["max_loss_per_trade_usd"])
     loss_level = round(a.entry - max_loss / qty, 2)
 
-    rec = trader_market.NSESession().api("option-chain-v3?type=Indices&symbol=NIFTY&expiry=%s" % a.expiry)["records"]
+    rec = trader_market.NSESession().api("option-chain-v3?type=Indices&symbol=%s&expiry=%s" % (a.index, a.expiry))["records"]
     row = next((r for r in rec["data"] if float(r["strikePrice"]) == a.strike), None)
     leg = (row or {}).get(a.type) or {}
     if not leg.get("lastPrice"):
@@ -101,22 +109,22 @@ def main(argv=None):
     years = max((expiry_at - now).total_seconds(), 3600) / (365 * 86400)
     delta, theta, vega = bs_greeks(spot, a.strike, years, iv, a.type) if iv else (0, 0, 0)
     pnl = (ltp - a.entry) * qty
-    m = piyush.evaluate("NIFTY 50", piyush.fetch_bars(piyush.INDEX), now)
+    m = piyush.evaluate(label, piyush.fetch_bars(ysym), now)
     side = "up" if (m["st_fast"][1] and m["st_slow"][1] and m["rsi"] > 50 and m["smi"] > m["signal"]) else \
         "down" if (not m["st_fast"][1] and not m["st_slow"][1] and m["rsi"] < 50 and m["smi"] < m["signal"]) else "mixed"
-    dst = nifty_daily()
+    dst = nifty_daily(ysym)
     days_left = (expiry_at - now).total_seconds() / 86400
 
-    print("NIFTY %s %g %s x %d lot(s) @ %.2f | LTP %.2f (NSE %s) | P&L Rs %s (%+.1f%%)"
-          % (a.expiry, a.strike, a.type, a.lots, a.entry, ltp, rec.get("timestamp"), rs(pnl), (ltp / a.entry - 1) * 100))
-    print("greeks: delta %+.2f (Rs %.0f per NIFTY point), theta %.1f/day (Rs %.0f/day), vega %.1f, IV %.2f, %.1f days left"
+    print(a.index + " %s %g %s x %d units (%d lot(s)) @ %.2f | LTP %.2f (NSE %s) | P&L Rs %s (%+.1f%%)"
+          % (a.expiry, a.strike, a.type, qty, a.lots, a.entry, ltp, rec.get("timestamp"), rs(pnl), (ltp / a.entry - 1) * 100))
+    print("greeks: delta %+.2f (Rs %.0f per index point), theta %.1f/day (Rs %.0f/day), vega %.1f, IV %.2f, %.1f days left"
           % (delta, delta * qty, theta, theta * qty, vega, iv, days_left))
-    print("levels: %sRs %s max loss at premium %.2f%s | NIFTY daily Supertrend (7, 1.6) %s %.2f"
+    print("levels: %sRs %s max loss at premium %.2f%s | index daily Supertrend (7, 1.6) %s %.2f"
           % ("stop %.2f (Rs %s) | " % (a.stop, rs((a.stop - a.entry) * qty)) if a.stop else "",
              "{:,.0f}".format(max_loss), loss_level,
              " | target %.2f (Rs %s)" % (a.target, rs((a.target - a.entry) * qty)) if a.target else "",
              "up" if dst[1] else "down", dst[0]))
-    print("NIFTY %.2f (5-min %s bar): Supertrends %s/%s, RSI %.1f, SMI %.1f vs signal %.1f -> %s"
+    print(a.index + " %.2f (5-min %s bar): Supertrends %s/%s, RSI %.1f, SMI %.1f vs signal %.1f -> %s"
           % (spot, m["bar"].strftime("%H:%M"), "up" if m["st_fast"][1] else "down", "up" if m["st_slow"][1] else "down",
              m["rsi"], m["smi"], m["signal"], side))
     if not a.events:
@@ -126,7 +134,7 @@ def main(argv=None):
             st = json.load(fh)
     except (OSError, ValueError):
         st = {}
-    key = "%s|%g|%s|%.2f|%d" % (a.expiry, a.strike, a.type, a.entry, a.lots)
+    key = "%s|%s|%g|%s|%.2f|%d" % (a.index, a.expiry, a.strike, a.type, a.entry, qty)
     seen = st.get(key, {"flags": [], "band": 0, "side": None, "eod": None})
     flags, events = set(seen["flags"]), []
     against = not a.intraday and ((a.type == "CE" and spot < dst[0]) or (a.type == "PE" and spot > dst[0]))
@@ -138,7 +146,7 @@ def main(argv=None):
         ("flat", a.intraday and now.time() >= flat_by, "it is past %s: close the intraday position" % flat_by.strftime("%H:%M")),
         ("maxloss", ltp <= loss_level, "premium %.2f is at the Rs %s max-loss level %.2f: per the plan it is time to exit"
          % (ltp, "{:,.0f}".format(max_loss), loss_level)),
-        ("daily", against, "NIFTY %.2f is on the wrong side of its daily Supertrend %.2f: the trend the trade rides has broken"
+        ("daily", against, a.index + " %.2f is on the wrong side of its daily Supertrend %.2f: the trend the trade rides has broken"
          % (spot, dst[0])),
     ]:
         if cond and name not in flags:
@@ -147,7 +155,7 @@ def main(argv=None):
         elif not cond and name in ("daily",):
             flags.discard(name)
     if seen["side"] is not None and side != seen["side"]:
-        events.append("NIFTY 5-minute side changed: %s -> %s" % (seen["side"], side))
+        events.append(a.index + " 5-minute side changed: %s -> %s" % (seen["side"], side))
     band = int(pnl // STEP) if pnl >= 0 else -int(-pnl // STEP)
     if band != seen["band"]:
         events.append("P&L now Rs %s" % rs(pnl))
@@ -161,7 +169,7 @@ def main(argv=None):
         json.dump(st, fh, indent=1)
     for e in events:
         print("EVENT " + e)
-    print("PUSH NIFTY %g%s %.2f P&L Rs %s%s" % (a.strike, a.type, ltp, rs(pnl), (" | " + events[0])[:140] if events else ""))
+    print("PUSH " + a.index + " %g%s %.2f P&L Rs %s%s" % (a.strike, a.type, ltp, rs(pnl), (" | " + events[0])[:140] if events else ""))
     return 0 if events else 1
 
 
