@@ -97,6 +97,11 @@ def main(argv=None):
     a.lots = qty // lot
     max_loss = a.max_loss if a.max_loss is not None else float(cfg["max_loss_per_trade_usd"])
     loss_level = round(a.entry - max_loss / qty, 2)
+    plan_lots = int(cfg.get("max_option_lots", 1))
+    oversize = a.lots > plan_lots
+    if oversize:
+        print("SIZE WARNING: %d lots (%d qty) held, the plan is %d lot (%d qty). Every Rs 1 of premium is Rs %d."
+              % (a.lots, qty, plan_lots, plan_lots * lot, qty))
 
     rec = trader_market.NSESession().api("option-chain-v3?type=Indices&symbol=%s&expiry=%s" % (a.index, a.expiry))["records"]
     row = next((r for r in rec["data"] if float(r["strikePrice"]) == a.strike), None)
@@ -146,6 +151,8 @@ def main(argv=None):
         ("flat", a.intraday and now.time() >= flat_by, "it is past %s: close the intraday position" % flat_by.strftime("%H:%M")),
         ("maxloss", ltp <= loss_level, "premium %.2f is at the Rs %s max-loss level %.2f: per the plan it is time to exit"
          % (ltp, "{:,.0f}".format(max_loss), loss_level)),
+        ("size", oversize, "size is %d lots (%d qty) against a %d-lot plan: every Rs 1 of premium is Rs %d"
+         % (a.lots, qty, plan_lots, qty)),
         ("daily", against, a.index + " %.2f is on the wrong side of its daily Supertrend %.2f: the trend the trade rides has broken"
          % (spot, dst[0])),
     ]:

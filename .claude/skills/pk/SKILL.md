@@ -160,3 +160,6 @@ close vs EMA (10), MACD (12, 26, 9) vs its signal, RSI (14) vs 50.
 - The index must agree: for a put, close under EMA 10, MACD under its signal and RSI under 50 (a call needs all three up).
 - The option's own 15-minute chart must be up (close over EMA 10, MACD over signal, RSI over 50), reading whichever of the three its bars allow. NSE gives only today's option ticks, so pk keeps each option's 5-minute bars in `trader/state/optbars/` and the option's 15-minute MACD appears after about two sessions of scanning it.
 The readings print on a `15-min:` line under each option. Add "NIFTY" to the list to use it for NIFTY too.
+
+## Quantity check (added 15 Dec 2026)
+Every option PASS prints `KITE QTY: N (= lots x lot size)` and what each extra lot adds to the loss at the stop; the SUMMARY/phone line carries `QTY N`, and `tools/watch_option.py` prints the same. `track_option.py` prints a SIZE WARNING (and a one-time phone EVENT) when the position holds more lots than `max_option_lots` in the config. Lot sizes: NIFTY 65, BANKNIFTY 30, FINNIFTY 60, MIDCPNIFTY 120. (15 Dec: 15 lots of a 1-lot BANKNIFTY signal turned a ~Rs 520 loss into Rs 4,156.)

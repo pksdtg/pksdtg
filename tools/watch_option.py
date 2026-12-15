@@ -64,6 +64,7 @@ risk = x["close"] - x["stop"]
 print("%s %g %s LTP %.2f, %s bar close %.2f: %d of %d checkpoints%s | stop %.2f, target %.2f, 1-lot loss Rs %.0f"
       % (a.expiry, a.strike, a.type, x["ltp"], x["bar"], x["close"], len(x["checks"]) - len(fails), len(x["checks"]),
          (" (failing: %s)" % ", ".join(fails)) if fails else "", x["stop"], x["close"] + 2 * risk, risk * lot))
+print("KITE QTY: %d (= 1 lot of %d). Each extra lot adds Rs %.0f to the loss at the stop." % (lot, lot, risk * lot))
 if fails:
     raise SystemExit(1)
 try:
@@ -78,6 +79,6 @@ st[key] = x["bar"]
 os.makedirs(os.path.dirname(a.state), exist_ok=True)
 with open(a.state, "w", encoding="utf-8") as fh:
     json.dump(st, fh)
-print("PASS %s %s %g %s all checkpoints at %s: buy ~%.2f, SL %.2f, target %.2f, 1 lot risk Rs %.0f"
-      % (a.index, a.expiry[:6], a.strike, a.type, x["bar"], x["ltp"], x["stop"], x["close"] + 2 * risk, risk * lot))
+print("PASS %s %s %g %s all checkpoints at %s: buy ~%.2f, SL %.2f, target %.2f, KITE QTY %d (1 lot), risk Rs %.0f"
+      % (a.index, a.expiry[:6], a.strike, a.type, x["bar"], x["ltp"], x["stop"], x["close"] + 2 * risk, lot, risk * lot))
 raise SystemExit(0)

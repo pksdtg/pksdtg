@@ -627,11 +627,15 @@ def main(argv=None):
                         line += "\n      PASS: stop %.2f (Supertrend 7, 1.6), target %.2f, %d lot(s) x %d = Rs %s, max loss Rs %s" % (
                             o["stop"], o["target"], o["lots"], st.get("lot") or 0, "{:,.0f}".format(o["cost"]),
                             "{:,.0f}".format(o["max_loss"]))
+                        line += "\n      KITE QTY: %d (= %d lot x %d). Every extra lot adds Rs %s to the loss at the stop." % (
+                            o["lots"] * (st.get("lot") or 0), o["lots"], st.get("lot") or 0,
+                            "{:,.0f}".format(o["max_loss"] / max(o["lots"], 1)))
                     print(line)
                 else:
                     print("  %s %s  LTP %.2f  %s" % (o["strike"], o["type"], o["ltp"], o.get("error") or
                           "only %d five-minute bars today: indicators not ready" % o.get("bars", 0)))
-    bits = ["%s %s %s %.1f SL %.1f" % (a.index, o["strike"], o["type"], o["close"], o["stop"]) for o in opt_pass_new]
+    bits = ["%s %s %s %.1f SL %.1f QTY %d" % (a.index, o["strike"], o["type"], o["close"], o["stop"], o["lots"] * (st.get("lot") or 0))
+            for o in opt_pass_new]
     bits += ["%s %.2f SL %.2f T %.2f" % (p["symbol"], p["plan"]["entry"], p["plan"]["stop"], p["plan"]["target"]) for p in passes]
     more = len(bits) - 3
     summary = (("PK sell: " if a.short and passes and not opt_pass_new else "PK: " if a.short else "PK buy: ") + " | ".join(bits[:3]) + (" | +%d more" % more if more > 0 else "")) if bits else "PK: no new signal"
