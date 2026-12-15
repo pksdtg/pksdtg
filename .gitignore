@@ -7,3 +7,4 @@ trader/state/track_spread.json
 trader/state/watch_option.json
 trader/state/watch_holdings.json
 trader/state/optbars/
+trader/state/pk_watch.json
