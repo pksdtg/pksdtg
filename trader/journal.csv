@@ -23,3 +23,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-16,NIFTY 22-Dec-2026 bull put spread SELL 25700 PE / BUY 25500 PE,sell,65 (1 lot),38.85 (credit; short leg cut ~101 and re-sold 97.72),~63.70 (est. value at exit),-1827,Kite screenshots; NIFTY broke 25800 support at open,closed ~09:38; exit prices not given - P&L estimated (realized ~-1464 + ~-363)
 2026-12-16,NIFTY 29-Dec-2026 25400 PE,buy,65 (1 lot),119.00,128.55,620.75,pk put pass (12:00 bar; NIFTY down under 25800),SL trailed 99.05 -> 113.65; exited ~12:16 in profit
 2026-12-16,NIFTY 29-Dec-2026 25300 PE,buy,65 (1 lot),104.00,~103.10 (est.),-58.5,pk put pass (12:10 bar),exited ~12:29 flat - low delta (0.26) gave little movement; exit price not given
+2026-12-16,BANKNIFTY 29-Dec-2026 60600 PE (strike assumed),buy,300 (10 lots),130.50,110.00,-6150,bought 10 lots without a pk pass (plan was 1 lot),exited all at 110 below the agreed SL 115; size 10x the plan
