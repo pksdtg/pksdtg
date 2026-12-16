@@ -1,1 +1,11 @@
-[]
+[
+ {
+  "symbol": "TORNTPHARM",
+  "qty": 10,
+  "entry": 5190.0,
+  "stop": 5003.5,
+  "target": 5560.0,
+  "intraday": false,
+  "note": "CNC 1-2 day hold, bought 16 Dec 14:5x; pattern scan: cup & handle, flat base, double bottom, bull flag; 29/33 studies bullish; breakout 5177"
+ }
+]
