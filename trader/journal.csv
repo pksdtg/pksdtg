@@ -25,3 +25,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-16,NIFTY 29-Dec-2026 25300 PE,buy,65 (1 lot),104.00,~103.10 (est.),-58.5,pk put pass (12:10 bar),exited ~12:29 flat - low delta (0.26) gave little movement; exit price not given
 2026-12-16,BANKNIFTY 29-Dec-2026 60600 PE (strike assumed),buy,300 (10 lots),130.50,110.00,-6150,bought 10 lots without a pk pass (plan was 1 lot),exited all at 110 below the agreed SL 115; size 10x the plan
 2026-12-16,KITE DAY RECONCILE (incl. HDFCBANK 45 + ETERNAL 100 sold; brokerage Rs 1250),adjust,-,-,-,1212,user's Kite total: realised -4953 plus brokerage -1250 = -6203 net,adjusts the journal's estimated -7415 so today's sum matches Kite
+2026-12-16,NIFTY 29-Dec-2026 25400 PE,buy,65 (1 lot),128.70 (assumed),116.00,-825.5,pk put pass (14:05 bar),SL trailed to 130 but NIFTY bounced 50 points and the premium gapped through the SL-limit; exited at 116
