@@ -1,12 +1,12 @@
 {
   "market": "NSE",
   "budget": 80000,
-  "max_loss_per_trade_usd": 1500,
-  "max_daily_loss_usd": 8000,
+  "max_loss_per_trade_usd": 1000,
+  "max_daily_loss_usd": 3000,
   "max_order_usd": 72000,
   "max_position_pct": 90,
   "cash_buffer_pct": 10,
-  "max_trades_per_day": 99,
+  "max_trades_per_day": 4,
   "min_reward_risk": 2.0,
   "paper": true,
   "max_option_lots": 1,
@@ -20,5 +20,6 @@
   "pk_min_nifty_adx": 20,
   "pk_tf15_indexes": [
     "BANKNIFTY"
-  ]
+  ],
+  "pk_max_losing_trades": 2
 }

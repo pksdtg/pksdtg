@@ -222,21 +222,29 @@ def nifty_lot(session, st, today, name="NIFTY"):
     return lots.get(name)
 
 
-def day_so_far(today, path=JOURNAL):
-    """(net P&L in rupees, trades) logged in the journal for today."""
-    pnl, n = 0.0, 0
+def day_so_far(today, path=JOURNAL, losers=False):
+    """(net P&L in rupees, trades) logged in the journal for today; with losers=True also the losing trades."""
+    pnl, n, lost = 0.0, 0, 0
     try:
         with open(path, encoding="utf-8") as fh:
             for r in csv.DictReader(fh):
                 if r.get("date") == today:
+                    if "RECONCILE" in (r.get("symbol") or ""):
+                        try:
+                            pnl += float(r.get("pnl_rs") or 0)
+                        except ValueError:
+                            pass
+                        continue
                     n += 1
                     try:
-                        pnl += float(r.get("pnl_rs") or 0)
+                        v = float(r.get("pnl_rs") or 0)
+                        pnl += v
+                        lost += v < 0
                     except ValueError:
                         pass
     except OSError:
         pass
-    return pnl, n
+    return (pnl, n, lost) if losers else (pnl, n)
 
 
 def charges(entry, qty, exit_price=None):
@@ -462,7 +470,7 @@ def main(argv=None):
         a.min_confirm = int(cfg.get("pk_min_confirm", 0))
     today = now.date().isoformat()
     # daily limits from the journal: what today's closed trades left of the daily loss and the trade count
-    day_pnl, day_n = day_so_far(today, a.journal)
+    day_pnl, day_n, day_lost = day_so_far(today, a.journal, losers=True)
     left = float(cfg.get("max_daily_loss_usd", cfg["max_loss_per_trade_usd"])) + min(day_pnl, 0)
     day_note = "today so far: %d trade(s), P&L Rs %s; daily loss left Rs %s of %s, trades left %d of %d" % (
         day_n, "{:+,.0f}".format(day_pnl), "{:,.0f}".format(max(left, 0)), "{:,.0f}".format(cfg.get("max_daily_loss_usd", 0)),
@@ -470,7 +478,11 @@ def main(argv=None):
     target = float(cfg.get("daily_profit_target", 0) or 0)
     if target > 0:
         day_note += "; profit target Rs %s%s" % ("{:,.0f}".format(target), " (REACHED)" if day_pnl >= target else "")
-    day_blocked = left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99)) or (target > 0 and day_pnl >= target)
+    max_lost = int(cfg.get("pk_max_losing_trades", 0) or 0)
+    if max_lost:
+        day_note += "; losing trades %d of %d" % (day_lost, max_lost)
+    day_blocked = (left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99)) or (target > 0 and day_pnl >= target)
+                   or (max_lost and day_lost >= max_lost))
     cfg["max_loss_per_trade_usd"] = max(min(float(cfg["max_loss_per_trade_usd"]), left), 0)
     st = load_state(a.state)
     seen = st.get("alerted", {}).get(today, [])
@@ -627,6 +639,8 @@ def main(argv=None):
                         line += "\n      PASS: stop %.2f (Supertrend 7, 1.6), target %.2f, %d lot(s) x %d = Rs %s, max loss Rs %s" % (
                             o["stop"], o["target"], o["lots"], st.get("lot") or 0, "{:,.0f}".format(o["cost"]),
                             "{:,.0f}".format(o["max_loss"]))
+                        line += "\n      SL ORDER with the entry: SL-limit trigger %.2f, limit %.2f (room to fill on a fast move)" % (
+                            o["stop"], max(o["stop"] - max(4.0, o["stop"] * 0.03), 0.05))
                         line += "\n      KITE QTY: %d (= %d lot x %d). Every extra lot adds Rs %s to the loss at the stop." % (
                             o["lots"] * (st.get("lot") or 0), o["lots"], st.get("lot") or 0,
                             "{:,.0f}".format(o["max_loss"] / max(o["lots"], 1)))
