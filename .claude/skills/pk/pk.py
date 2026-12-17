@@ -479,6 +479,10 @@ def main(argv=None):
     if target > 0:
         day_note += "; profit target Rs %s%s" % ("{:,.0f}".format(target), " (REACHED)" if day_pnl >= target else "")
     max_lost = int(cfg.get("pk_max_losing_trades", 0) or 0)
+    # one-day override the user asked for: {"date": "YYYY-MM-DD", "extra_losing_trades": n}; ignored on other days
+    ov = cfg.get("pk_day_override") or {}
+    if max_lost and ov.get("date") == today:
+        max_lost += int(ov.get("extra_losing_trades", 0) or 0)
     if max_lost:
         day_note += "; losing trades %d of %d" % (day_lost, max_lost)
     day_blocked = (left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99)) or (target > 0 and day_pnl >= target)
