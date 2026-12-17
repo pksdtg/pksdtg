@@ -82,6 +82,7 @@ def main(argv=None):
     ap.add_argument("--lots", type=int, default=1)
     ap.add_argument("--qty", type=int, help="units held, when not a whole number of lots (overrides --lots)")
     ap.add_argument("--index", default="NIFTY", choices=sorted(INDEXES))
+    ap.add_argument("--stock", help="an F&O stock (e.g. TCS) instead of an index; needs --qty (the lot is the qty)")
     ap.add_argument("--max-loss", type=float, help="rupees (default: config max_loss_per_trade_usd)")
     ap.add_argument("--stop", type=float, help="planned stop on the premium (an EVENT when reached)")
     ap.add_argument("--target", type=float, help="planned target on the premium (an EVENT when reached)")
@@ -92,7 +93,13 @@ def main(argv=None):
     ap.add_argument("--events", action="store_true")
     a = ap.parse_args(argv)
     now, cfg = piyush.parse_now(None), piyush.read_config(a.config)
-    ysym, label, lot = INDEXES[a.index]
+    if a.stock:
+        if not a.qty:
+            ap.error("--stock needs --qty")
+        a.index = a.stock.upper()
+        ysym, label, lot = trader_market.nse_yahoo(a.index), a.index, a.qty
+    else:
+        ysym, label, lot = INDEXES[a.index]
     qty = a.qty or a.lots * lot
     a.lots = qty // lot
     max_loss = a.max_loss if a.max_loss is not None else float(cfg["max_loss_per_trade_usd"])
@@ -103,7 +110,8 @@ def main(argv=None):
         print("SIZE WARNING: %d lots (%d qty) held, the plan is %d lot (%d qty). Every Rs 1 of premium is Rs %d."
               % (a.lots, qty, plan_lots, plan_lots * lot, qty))
 
-    rec = trader_market.NSESession().api("option-chain-v3?type=Indices&symbol=%s&expiry=%s" % (a.index, a.expiry))["records"]
+    rec = trader_market.NSESession().api("option-chain-v3?type=%s&symbol=%s&expiry=%s" % (
+        "Equity" if a.stock else "Indices", urllib.parse.quote(a.index), a.expiry))["records"]
     row = next((r for r in rec["data"] if float(r["strikePrice"]) == a.strike), None)
     leg = (row or {}).get(a.type) or {}
     if not leg.get("lastPrice"):
@@ -114,7 +122,7 @@ def main(argv=None):
     years = max((expiry_at - now).total_seconds(), 3600) / (365 * 86400)
     delta, theta, vega = bs_greeks(spot, a.strike, years, iv, a.type) if iv else (0, 0, 0)
     pnl = (ltp - a.entry) * qty
-    m = piyush.evaluate(label, piyush.fetch_bars(ysym), now)
+    m = piyush.evaluate(label, piyush.fetch_bars(a.index if a.stock else ysym), now)
     side = "up" if (m["st_fast"][1] and m["st_slow"][1] and m["rsi"] > 50 and m["smi"] > m["signal"]) else \
         "down" if (not m["st_fast"][1] and not m["st_slow"][1] and m["rsi"] < 50 and m["smi"] < m["signal"]) else "mixed"
     dst = nifty_daily(ysym)
