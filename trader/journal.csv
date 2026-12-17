@@ -28,3 +28,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-16,NIFTY 29-Dec-2026 25400 PE,buy,65 (1 lot),128.70 (assumed),116.00,-825.5,pk put pass (14:05 bar),SL trailed to 130 but NIFTY bounced 50 points and the premium gapped through the SL-limit; exited at 116
 2026-12-17,TORNTPHARM,buy,10,5190.00,5125.00,-650,pattern scan (cup & handle + flat base + double bottom + bull flag; 29/33 daily studies),breakout 5177 failed next morning with NIFTY down 220; exited by the 5150-after-10:00 rule (GTT SL 5003 would have cost ~1870)
 2026-12-17,NIFTY 29-Dec-2026 26000 CE,buy,65 (1 lot),113.00,105.31,-500,pk call pass (10:45 bar),user exited on the dip (~11:27-11:47; exit price derived from Rs -500); premium later recovered to 116 at 11:57
+2026-12-17,TCS 29-Dec-2026 2500 PE,buy,225 (1 lot),35.30,37.50,495,stock option pk pass (13:00 bar; NIFTY turned down),user booked profit at 37.50 (target 42.80)
