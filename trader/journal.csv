@@ -26,3 +26,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-16,BANKNIFTY 29-Dec-2026 60600 PE (strike assumed),buy,300 (10 lots),130.50,110.00,-6150,bought 10 lots without a pk pass (plan was 1 lot),exited all at 110 below the agreed SL 115; size 10x the plan
 2026-12-16,KITE DAY RECONCILE (incl. HDFCBANK 45 + ETERNAL 100 sold; brokerage Rs 1250),adjust,-,-,-,1212,user's Kite total: realised -4953 plus brokerage -1250 = -6203 net,adjusts the journal's estimated -7415 so today's sum matches Kite
 2026-12-16,NIFTY 29-Dec-2026 25400 PE,buy,65 (1 lot),128.70 (assumed),116.00,-825.5,pk put pass (14:05 bar),SL trailed to 130 but NIFTY bounced 50 points and the premium gapped through the SL-limit; exited at 116
+2026-12-17,TORNTPHARM,buy,10,5190.00,5125.00,-650,pattern scan (cup & handle + flat base + double bottom + bull flag; 29/33 daily studies),breakout 5177 failed next morning with NIFTY down 220; exited by the 5150-after-10:00 rule (GTT SL 5003 would have cost ~1870)
