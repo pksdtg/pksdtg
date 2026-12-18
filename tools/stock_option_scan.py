@@ -7,11 +7,15 @@ then that stock's near-the-money options checked on their own 5-minute charts wi
 Checkpoints per option: Supertrend (7, 0.8) and (7, 1.6) up, RSI (14) above 50, SMI above signal,
 the stock agrees (its own 5-minute side), NIFTY agrees, inside the entry window, open interest,
 and 1 lot fits the max loss per trade (stop = the option's Supertrend (7, 1.6) line).
+Two guards from the 18 Dec journal (RELIANCE and HINDALCO calls stopped out within minutes):
+the stock's own 5-minute RSI must not be stretched (calls: 72 or less, puts: 28 or more), and the
+option stop must sit at least 0.4% of the stock's price away in stock terms (stop gap / |delta|).
 Prints PASS lines with SL-limit and KITE QTY (one lot), near misses, and the daily-limits line.
 Nothing is ordered.
 """
 import argparse
 import datetime
+import math
 import importlib.util
 import sys
 import time
@@ -28,6 +32,10 @@ ap.add_argument("--budget-s", type=int, default=220, help="stop checking options
 ap.add_argument("--min-premium", type=float, default=10.0, help="skip options below this premium (tick noise)")
 ap.add_argument("--min-stop-pct", type=float, default=6.0, help="a stop closer than this %% of the premium is noise")
 ap.add_argument("--max-spread-pct", type=float, default=3.0, help="bid-ask spread as %% of the premium")
+ap.add_argument("--max-stock-rsi", type=float, default=72.0,
+                help="calls: skip when the stock's 5-minute RSI is above this (puts: below 100 minus this)")
+ap.add_argument("--min-stock-stop-pct", type=float, default=0.4,
+                help="the option stop, in stock terms (gap / delta), must be at least this %% of the stock price")
 ap.add_argument("--now")
 a = ap.parse_args()
 spec = importlib.util.spec_from_file_location("pk", a.pk_py)
@@ -50,6 +58,20 @@ blocked = (left <= 0 or day_n >= int(cfg.get("max_trades_per_day", 99)) or (targ
            or (max_lost and day_lost >= max_lost))
 print("Daily limits (journal): %d trade(s), P&L Rs %s; daily loss left Rs %s; losing trades %d of %s%s"
       % (day_n, "{:+,.0f}".format(day_pnl), "{:,.0f}".format(max(left, 0)), day_lost, max_lost or "-", "  -> NO NEW TRADES TODAY" if blocked else ""))
+
+def bs_delta(spot, strike, expiry, iv, typ):
+    """Black-Scholes delta from NSE's IV (percent); 0 when IV is missing."""
+    try:
+        t = max((datetime.datetime.combine(expiry, datetime.time(15, 30)) - now).total_seconds(), 3600) / (365 * 86400)
+        v = float(iv) / 100
+        if v <= 0:
+            return 0.0
+        d1 = (math.log(spot / strike) + 0.5 * v * v * t) / (v * math.sqrt(t))
+        nd1 = 0.5 * (1 + math.erf(d1 / math.sqrt(2)))
+        return nd1 if typ == "CE" else nd1 - 1
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
 
 session = tm.NSESession()
 lots = {}
@@ -140,9 +162,15 @@ for sym, ev, side in sided:
             continue
         fast, slow = p.supertrend(bars, *p.ST_FAST), p.supertrend(bars, *p.ST_SLOW)
         rs = p.rsi([b[4] for b in bars])
+        delta = bs_delta(spot, r["strikePrice"], exp, item["iv"], side)
         s, sg = p.smi(bars, *p.SMI_ARGS)
         close, stop = bars[-1][4], int(slow[-1][0] * 20) / 20.0
         risk = close - stop
+        srsi = ev["rsi"] or 50
+        rsi_ok = srsi <= a.max_stock_rsi if side == "CE" else srsi >= 100 - a.max_stock_rsi
+        stock_gap = risk / abs(delta) if delta else 0.0  # how far the stock moves before the option stop
+        gap_ok = stock_gap >= spot * a.min_stock_stop_pct / 100
+        item.update(stock_rsi=srsi, delta=delta, stock_gap=stock_gap)
         checks = [("ST(7,0.8) up", fast[-1][1] is True), ("ST(7,1.6) up", slow[-1][1] is True),
                   ("RSI>50", rs[-1] is not None and rs[-1] > 50),
                   ("SMI>signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
@@ -151,6 +179,9 @@ for sym, ev, side in sided:
                   ("1 lot fits Rs %s" % "{:,.0f}".format(max_loss), 0 < risk and risk * lot <= max_loss),
                   ("stop %g%%+ away" % a.min_stop_pct, risk >= close * a.min_stop_pct / 100),
                   ("spread %g%% or less" % a.max_spread_pct, item["spread"] is not None and item["spread"] <= a.max_spread_pct),
+                  ("stock RSI %s %g" % ("<=" if side == "CE" else ">=",
+                                         a.max_stock_rsi if side == "CE" else 100 - a.max_stock_rsi), rsi_ok),
+                  ("stop %g%%+ of stock" % a.min_stock_stop_pct, gap_ok),
                   ("daily limits", not blocked)]
         item.update(checks=checks, close=close, stop=stop, risk=risk, bars=len(bars), bar=bars[-1][0].strftime("%H:%M"),
                     rsi=rs[-1] or 0, score=sum(ok for _, ok in checks), passed=all(ok for _, ok in checks))
@@ -167,6 +198,8 @@ for r in passes:
           % (r["sym"], r["exp"], r["strike"], r["type"], r["close"], r["bar"], r["stop"],
              "{:,.0f}".format(r["risk"] * r["lot"]), tgt, "{:,}".format(r["oi"]), r["iv"], r["spread"]))
     print("  SL ORDER with the entry: SL-limit trigger %.2f, limit %.2f | KITE QTY %d (1 lot)" % (r["stop"], lim, r["lot"]))
+    print("  stock RSI %.1f | delta %+.2f | stop is %.1f points of %s away (%.2f%%)" % (
+        r["stock_rsi"], r["delta"], r["stock_gap"], r["sym"], r["stock_gap"] / r["spot"] * 100))
 print("Near misses:")
 for r in [r for r in done if not r["passed"]][:10]:
     print("  %s %s %g %s LTP %.2f lot %d: %d/%d, fails: %s" % (
