@@ -23,8 +23,8 @@
  ],
  "pk_max_losing_trades": 2,
  "pk_day_override": {
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "extra_losing_trades": 1,
-  "note": "user asked for one more trade on 17 Dec"
+  "note": "user asked for one more trade on 18 Dec"
  }
 }
