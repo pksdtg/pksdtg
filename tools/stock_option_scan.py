@@ -10,6 +10,8 @@ and 1 lot fits the max loss per trade (stop = the option's Supertrend (7, 1.6) l
 Two guards from the 18 Dec journal (RELIANCE and HINDALCO calls stopped out within minutes):
 the stock's own 5-minute RSI must not be stretched (calls: 72 or less, puts: 28 or more), and the
 option stop must sit at least 0.4% of the stock's price away in stock terms (stop gap / |delta|).
+Two rules from the 18 Dec review: no new entry after 13:30 (late entries lost to IV and theta into the close),
+and the option's IV must not be dear against the stock's own 20-day realised volatility (IV <= 1.3x HV20).
 Prints PASS lines with SL-limit and KITE QTY (one lot), near misses, and the daily-limits line.
 Nothing is ordered.
 """
@@ -27,6 +29,8 @@ ap.add_argument("pk_py")
 ap.add_argument("--strikes", type=int, default=3, help="strikes per stock on its side, from the money outward")
 ap.add_argument("--min-oi", type=int, default=100, help="minimum open interest (contracts)")
 ap.add_argument("--min-bars", type=int, default=15)
+ap.add_argument("--last-entry", default="13:30", help="no new stock-option entry after this IST time")
+ap.add_argument("--max-iv-hv", type=float, default=1.3, help="option IV at most this multiple of the stock's 20-day HV")
 ap.add_argument("--max-stocks", type=int, default=25, help="stocks whose options are checked (NIFTY's side first)")
 ap.add_argument("--budget-s", type=int, default=220, help="stop checking options after this many seconds")
 ap.add_argument("--min-premium", type=float, default=10.0, help="skip options below this premium (tick noise)")
@@ -113,6 +117,31 @@ sided = sided[:a.max_stocks]
 budget = cfg["budget"] * (1 - cfg.get("cash_buffer_pct", 0) / 100.0)
 max_loss = float(cfg["max_loss_per_trade_usd"])
 results = []
+_hv = {}
+
+
+def hv20(sym):
+    """Annualised 20-day realised volatility (%) of the stock's daily closes; None when unavailable."""
+    if sym in _hv:
+        return _hv[sym]
+    import json as _j
+    import urllib.request
+    v = None
+    try:
+        req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%s.NS?range=3mo&interval=1d"
+                                     % urllib.parse.quote(sym), headers={"User-Agent": p.UA})
+        r = _j.loads(urllib.request.urlopen(req, timeout=15).read())["chart"]["result"][0]
+        c = [x for x in r["indicators"]["quote"][0]["close"] if x][-21:]
+        rets = [math.log(c[i] / c[i - 1]) for i in range(1, len(c))]
+        m = sum(rets) / len(rets)
+        v = math.sqrt(sum((x - m) ** 2 for x in rets) / (len(rets) - 1)) * math.sqrt(252) * 100
+    except Exception:
+        v = None
+    _hv[sym] = v
+    return v
+
+
+_le = datetime.time(*map(int, a.last_entry.split(":")))
 for sym, ev, side in sided:
     if time.time() - t0 > a.budget_s:
         print("(time budget reached: options of the remaining stocks not checked)")
@@ -175,7 +204,11 @@ for sym, ev, side in sided:
         rsi_ok = srsi <= a.max_stock_rsi if side == "CE" else srsi >= 100 - a.max_stock_rsi
         stock_gap = risk / abs(delta) if delta else 0.0  # how far the stock moves before the option stop
         gap_ok = stock_gap >= spot * a.min_stock_stop_pct / 100
-        item.update(stock_rsi=srsi, delta=delta, stock_gap=stock_gap)
+        hv = hv20(sym)
+        iv = item["iv"] or 0
+        iv_check = (("IV %.1f vs HV20 %.1f (<= %gx)" % (iv, hv, a.max_iv_hv), iv <= hv * a.max_iv_hv) if hv and iv
+                    else ("IV vs HV20 n/a (not blocking)", True))
+        item.update(stock_rsi=srsi, delta=delta, stock_gap=stock_gap, hv=hv)
         checks = [("ST(7,0.8) up", fast[-1][1] is True), ("ST(7,1.6) up", slow[-1][1] is True),
                   ("RSI>50", rs[-1] is not None and rs[-1] > 50),
                   ("SMI>signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
@@ -187,6 +220,8 @@ for sym, ev, side in sided:
                   ("stock RSI %s %g" % ("<=" if side == "CE" else ">=",
                                          a.max_stock_rsi if side == "CE" else 100 - a.max_stock_rsi), rsi_ok),
                   ("stop %g%%+ of stock" % a.min_stock_stop_pct, gap_ok),
+                  ("entry by %s" % a.last_entry, now.time() <= _le),
+                  iv_check,
                   ("daily limits", not blocked)]
         item.update(checks=checks, close=close, stop=stop, risk=risk, bars=len(bars), bar=bars[-1][0].strftime("%H:%M"),
                     rsi=rs[-1] or 0, score=sum(ok for _, ok in checks), passed=all(ok for _, ok in checks))

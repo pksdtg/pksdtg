@@ -106,7 +106,8 @@ GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% unde
                   "pk_min_nifty_adx": 20,
                   "pk_tf15_indexes": ["BANKNIFTY"],
                   "pk_min_index_range_1h_pct": 0.25,  # options: index moved under 0.25% in the last hour = chop (18 Dec)
-                  "pk_index_rsi_stretch": 72}         # options: no call with index RSI above 72, no put below 28  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+                  "pk_index_rsi_stretch": 72,
+                  "pk_max_vix_rank": 50}         # options: no call with index RSI above 72, no put below 28  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
 
 
 def to15(bars, now):
@@ -188,6 +189,40 @@ def india_vix():
         return m["regularMarketPrice"], (m["regularMarketPrice"] / m["chartPreviousClose"] - 1) * 100
     except Exception:
         return None
+
+
+_VIX_RANK = []
+
+
+def vix_rank():
+    """India VIX's place in its own 1-year daily range, 0-100 (IV Rank proxy for index options); None when
+    unavailable. Low = option premiums cheap for buyers. Cached for the run."""
+    if _VIX_RANK:
+        return _VIX_RANK[0]
+    import urllib.request
+    val = None
+    try:
+        req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=1y&interval=1d",
+                                     headers={"User-Agent": piyush.UA})
+        r = json.loads(urllib.request.urlopen(req, timeout=15).read())["chart"]["result"][0]
+        closes = [c for c in r["indicators"]["quote"][0]["close"] if c]
+        now = r["meta"]["regularMarketPrice"]
+        lo, hi = min(closes + [now]), max(closes + [now])
+        val = (now, (now - lo) / (hi - lo) * 100 if hi > lo else 50.0, lo, hi)
+    except Exception:
+        val = None
+    _VIX_RANK.append(val)
+    return val
+
+
+def iv_rank_check(cfg):
+    """(name, ok): buy index options only when India VIX sits in the lower part of its 1-year range.
+    Missing data does not block (named n/a)."""
+    mx = float(cfg.get("pk_max_vix_rank", GUARD_DEFAULTS["pk_max_vix_rank"]))
+    v = vix_rank()
+    if not v:
+        return ("India VIX rank n/a (data missing, not blocking)", True)
+    return ("India VIX rank %.0f%% of 1-yr range (%.1f-%.1f) <= %g = premiums not dear" % (v[1], v[2], v[3], mx), v[1] <= mx)
 
 
 def regime_checks(market, cfg, typ, index="NIFTY"):
@@ -423,6 +458,7 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
                     checks.append(adx_check(market, cfg, index))
                     checks += regime_checks(market, cfg, typ, index)
+                    checks.append(iv_rank_check(cfg))
                     t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
                     checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
@@ -635,6 +671,7 @@ def main(argv=None):
         if vx:
             print("India VIX %.2f (%+.1f%% today): %s" % (vx[0], vx[1], "rising fear: premiums get dearer, buyers gain"
                   if vx[1] > 3 else "falling: premiums cheapen even if the index moves your way" if vx[1] < -3 else "steady"))
+        print("IV Rank check: %s" % iv_rank_check(cfg)[0])
     if nifty_cw:
         print("Guards: NIFTY %.0f, call-OI wall %s, put-OI wall %s; no long/call within %.2f%% under the call wall, no put within"
               " %.2f%% over the put wall; options need %s; stocks need a stop %.2f%%+ away and a 2R target worth %.0fx the charges"
