@@ -30,3 +30,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-17,NIFTY 29-Dec-2026 26000 CE,buy,65 (1 lot),113.00,105.31,-500,pk call pass (10:45 bar),user exited on the dip (~11:27-11:47; exit price derived from Rs -500); premium later recovered to 116 at 11:57
 2026-12-17,TCS 29-Dec-2026 2500 PE,buy,225 (1 lot),35.30,37.50,495,stock option pk pass (13:00 bar; NIFTY turned down),user booked profit at 37.50 (target 42.80)
 2026-12-17,POLICYBZR 29-Dec-2026 1200 PE,buy,350 (1 lot),24.95,26.40,507.5,stock option pk pass (13:00 bar; NIFTY down),limit sell filled at 26.40 (target 29.95)
+2026-12-18,RELIANCE 29-Dec-2026 1260 CE,buy,500 (1 lot),17.00,15.60,-700,stock option pk pass (10:50 bar; NIFTY up),SL-limit hit (fill assumed at trigger 15.60); RELIANCE pulled back from RSI 80 after a strong run
