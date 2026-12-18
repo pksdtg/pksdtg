@@ -31,3 +31,4 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-17,TCS 29-Dec-2026 2500 PE,buy,225 (1 lot),35.30,37.50,495,stock option pk pass (13:00 bar; NIFTY turned down),user booked profit at 37.50 (target 42.80)
 2026-12-17,POLICYBZR 29-Dec-2026 1200 PE,buy,350 (1 lot),24.95,26.40,507.5,stock option pk pass (13:00 bar; NIFTY down),limit sell filled at 26.40 (target 29.95)
 2026-12-18,RELIANCE 29-Dec-2026 1260 CE,buy,500 (1 lot),17.00,15.60,-700,stock option pk pass (10:50 bar; NIFTY up),SL-limit hit (fill assumed at trigger 15.60); RELIANCE pulled back from RSI 80 after a strong run
+2026-12-18,HINDALCO 29-Dec-2026 940 CE,buy,700 (1 lot),11.10,9.95,-805,stock option pk pass (11:00 bar; NIFTY up),SL-limit hit ~12:00 (fill assumed at trigger 9.95); stock stalled at 932-933 then fast Supertrend flipped down
