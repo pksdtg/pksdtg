@@ -91,6 +91,9 @@ def main(argv=None):
     ap.add_argument("--config", default="trader/config.json")
     ap.add_argument("--state", default=STATE)
     ap.add_argument("--events", action="store_true")
+    ap.add_argument("--entry-time", help="HH:MM IST of the fill (default: the first tracked run)")
+    ap.add_argument("--time-stop", type=int, default=30,
+                    help="minutes: no move of +0.3R by then is an EVENT (theta and a stall work against a buyer)")
     a = ap.parse_args(argv)
     now, cfg = piyush.parse_now(None), piyush.read_config(a.config)
     if a.stock:
@@ -149,6 +152,14 @@ def main(argv=None):
         st = {}
     key = "%s|%s|%g|%s|%.2f|%d" % (a.index, a.expiry, a.strike, a.type, a.entry, qty)
     seen = st.get(key, {"flags": [], "band": 0, "side": None, "eod": None})
+    if a.entry_time:
+        t0 = datetime.datetime.combine(now.date(), piyush.hhmm(a.entry_time))
+    else:
+        t0 = datetime.datetime.fromisoformat(seen.get("first") or now.isoformat())
+    seen["first"] = t0.isoformat()
+    held = (now - t0).total_seconds() / 60
+    r_unit = a.entry - a.stop if a.stop and a.stop < a.entry else None
+    sl_lim = lambda trig: round(trig - max(0.5, 0.03 * trig), 2)
     flags, events = set(seen["flags"]), []
     against = not a.intraday and ((a.type == "CE" and spot < dst[0]) or (a.type == "PE" and spot > dst[0]))
     flat_by = piyush.hhmm(cfg.get("flat_by") or "15:10")
@@ -161,6 +172,14 @@ def main(argv=None):
          % (ltp, "{:,.0f}".format(max_loss), loss_level)),
         ("size", oversize, "size is %d lots (%d qty) against a %d-lot plan: every Rs 1 of premium is Rs %d"
          % (a.lots, qty, plan_lots, qty)),
+        ("r1", bool(r_unit) and ltp >= a.entry + r_unit,
+         "premium %.2f is +1R: move the SL to the entry (SL-limit trigger %.2f, limit %.2f) so the trade cannot lose"
+         % (ltp, a.entry, sl_lim(a.entry))),
+        ("r15", bool(r_unit) and ltp >= a.entry + 1.5 * r_unit,
+         "premium %.2f is +1.5R: book profit, or trail the SL to %.2f (+0.5R)" % (ltp, a.entry + 0.5 * (r_unit or 0))),
+        ("timestop", a.intraday and held >= a.time_stop and ltp < a.entry + 0.3 * (r_unit or a.entry * 0.05),
+         "%d minutes in and the premium (%.2f) has not moved: the journal's winners paid within 15-20 minutes, "
+         "a stall usually ends at the SL; consider exiting" % (held, ltp)),
         ("daily", against, a.index + " %.2f is on the wrong side of its daily Supertrend %.2f: the trend the trade rides has broken"
          % (spot, dst[0])),
     ]:
@@ -178,7 +197,7 @@ def main(argv=None):
     if now.time() >= datetime.time(15, 20) and seen.get("eod") != today:
         events.append("end of day: premium %.2f, P&L Rs %s, theta about Rs %.0f overnight" % (ltp, rs(pnl), theta * qty))
         seen["eod"] = today
-    st[key] = {"flags": sorted(flags), "band": band, "side": side, "eod": seen.get("eod")}
+    st[key] = {"flags": sorted(flags), "band": band, "side": side, "eod": seen.get("eod"), "first": seen["first"]}
     os.makedirs(os.path.dirname(a.state), exist_ok=True)
     with open(a.state, "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=1)

@@ -311,7 +311,9 @@ def evaluate(sym, bars, now):
     extra, band = studies(bars)
     return {"symbol": sym, "bar": last[0], "close": last[4], "st_fast": fast[-1], "st_slow": slow[-1],
             "rsi": r[-1], "smi": s[-1], "signal": sg[-1], "bars_since_fast_flip": flip + 1,
-            "studies": extra, "band_note": band, "adx": adx(bars)[0][-1]}
+            "studies": extra, "band_note": band, "adx": adx(bars)[0][-1],
+            # last hour's high-low range as a % of the close: under ~0.25% for an index is a chop
+            "range_1h": (max(x[2] for x in bars[-12:]) - min(x[3] for x in bars[-12:])) / last[4] * 100}
 
 
 def checkpoints(ev, market, cfg, now):

@@ -104,7 +104,9 @@ GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% unde
                   "pk_min_reward_charges": 3.0,  # stocks: the 2R target must earn 3x the round-trip charges
                   "pk_min_option_oi": 5000,     # options: thin contracts (wide spreads, hard exits) are skipped
                   "pk_min_nifty_adx": 20,
-                  "pk_tf15_indexes": ["BANKNIFTY"]}  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+                  "pk_tf15_indexes": ["BANKNIFTY"],
+                  "pk_min_index_range_1h_pct": 0.25,  # options: index moved under 0.25% in the last hour = chop (18 Dec)
+                  "pk_index_rsi_stretch": 72}         # options: no call with index RSI above 72, no put below 28  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
 
 
 def to15(bars, now):
@@ -174,6 +176,33 @@ def tf15_checks(index, typ, opt_bars, cfg, now, cache={}):
     if ook is not None:
         checks.append(("option 15-min EMA10/MACD/RSI up", ook))
     return checks, "%s 15m: %s | option 15m: %s" % (index, txt, otxt)
+
+
+def india_vix():
+    """India VIX now and its change from the previous close (Yahoo, free); None when unavailable. Context only."""
+    import urllib.request
+    try:
+        req = urllib.request.Request("https://query2.finance.yahoo.com/v8/finance/chart/%5EINDIAVIX?range=1d&interval=5m",
+                                     headers={"User-Agent": piyush.UA})
+        m = json.loads(urllib.request.urlopen(req, timeout=15).read())["chart"]["result"][0]["meta"]
+        return m["regularMarketPrice"], (m["regularMarketPrice"] / m["chartPreviousClose"] - 1) * 100
+    except Exception:
+        return None
+
+
+def regime_checks(market, cfg, typ, index="NIFTY"):
+    """Two option guards from the journal: the index is not in a tight one-hour chop, and not stretched
+    in the trade's direction (a call bought at index RSI 75+ or a put at 25- mostly caught the turn)."""
+    m = market or {}
+    need = float(cfg.get("pk_min_index_range_1h_pct", GUARD_DEFAULTS["pk_min_index_range_1h_pct"]))
+    rng = m.get("range_1h")
+    hi = float(cfg.get("pk_index_rsi_stretch", GUARD_DEFAULTS["pk_index_rsi_stretch"]))
+    r = m.get("rsi")
+    stretch_ok = r is not None and (r <= hi if typ == "CE" else r >= 100 - hi)
+    return [("%s moved %s in the last hour (%.2f%%+ = not a chop)" % (index, "n/a" if rng is None else "%.2f%%" % rng, need),
+             rng is not None and rng >= need),
+            ("%s RSI %s not stretched (%s %g)" % (index, "n/a" if r is None else "%.1f" % r,
+                                                  "<=" if typ == "CE" else ">=", hi if typ == "CE" else 100 - hi), stretch_ok)]
 
 
 def adx_check(market, cfg, index="NIFTY"):
@@ -393,6 +422,7 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                               ("%s agrees" % index, side == typ), ("inside the entry window", in_window(now, cfg))]
                     checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
                     checks.append(adx_check(market, cfg, index))
+                    checks += regime_checks(market, cfg, typ, index)
                     t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
                     checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
@@ -600,6 +630,11 @@ def main(argv=None):
                  "up" if im["st_slow"][1] else "down", im["rsi"], im["smi"], im["signal"],
                  {"CE": "up: calls", "PE": "down: puts", None: "mixed: no side"}[nifty_direction(im)]))
     print("Daily limits (journal): %s%s" % (day_note, "  -> NO NEW TRADES TODAY" if day_blocked else ""))
+    if not a.no_options:
+        vx = india_vix()
+        if vx:
+            print("India VIX %.2f (%+.1f%% today): %s" % (vx[0], vx[1], "rising fear: premiums get dearer, buyers gain"
+                  if vx[1] > 3 else "falling: premiums cheapen even if the index moves your way" if vx[1] < -3 else "steady"))
     if nifty_cw:
         print("Guards: NIFTY %.0f, call-OI wall %s, put-OI wall %s; no long/call within %.2f%% under the call wall, no put within"
               " %.2f%% over the put wall; options need %s; stocks need a stop %.2f%%+ away and a 2R target worth %.0fx the charges"
