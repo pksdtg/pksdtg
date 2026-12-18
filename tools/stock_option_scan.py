@@ -36,6 +36,8 @@ ap.add_argument("--max-stock-rsi", type=float, default=72.0,
                 help="calls: skip when the stock's 5-minute RSI is above this (puts: below 100 minus this)")
 ap.add_argument("--min-stock-stop-pct", type=float, default=0.4,
                 help="the option stop, in stock terms (gap / delta), must be at least this %% of the stock price")
+ap.add_argument("--symbols", help="comma-separated F&O stocks only (for a check or a replay)")
+ap.add_argument("--verbose", action="store_true", help="print every option's checks")
 ap.add_argument("--now")
 a = ap.parse_args()
 spec = importlib.util.spec_from_file_location("pk", a.pk_py)
@@ -94,6 +96,9 @@ def one(sym):
         return sym, None
 
 
+if a.symbols:
+    want = {x.strip().upper() for x in a.symbols.split(",")}
+    lots = {k: v for k, v in lots.items() if k in want}
 with ThreadPoolExecutor(getattr(pk, "WORKERS", 8)) as pool:
     evs = list(pool.map(one, sorted(lots)))
 cands = [(s, ev, pk.nifty_direction(ev)) for s, ev in evs if ev is not None]
@@ -200,6 +205,11 @@ for r in passes:
     print("  SL ORDER with the entry: SL-limit trigger %.2f, limit %.2f | KITE QTY %d (1 lot)" % (r["stop"], lim, r["lot"]))
     print("  stock RSI %.1f | delta %+.2f | stop is %.1f points of %s away (%.2f%%)" % (
         r["stock_rsi"], r["delta"], r["stock_gap"], r["sym"], r["stock_gap"] / r["spot"] * 100))
+if a.verbose:
+    for r in done:
+        print("  %s %g%s LTP %.2f stop %.2f | stock RSI %.1f, delta %+.2f, stop %.1f pts (%.2f%%) | %s" % (
+            r["sym"], r["strike"], r["type"], r["close"], r["stop"], r["stock_rsi"], r["delta"], r["stock_gap"],
+            r["stock_gap"] / r["spot"] * 100, ", ".join(("ok " if ok else "FAIL ") + n for n, ok in r["checks"])))
 print("Near misses:")
 for r in [r for r in done if not r["passed"]][:10]:
     print("  %s %s %g %s LTP %.2f lot %d: %d/%d, fails: %s" % (
