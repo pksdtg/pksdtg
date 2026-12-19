@@ -231,13 +231,16 @@ _spec_dl.loader.exec_module(day_levels)
 _IDX_BARS = {}
 
 
-def sweep_guard(index, typ, now):
+def sweep_guard(index, typ, now, kinds=None):
     """(name, ok): previous-day high/low/50% sweep on an index's 15-minute bars (reel rule, 19 Dec).
-    Not used as an option checkpoint (user, 19 Dec: shares only); kept for reference. Data trouble does not block."""
+    Options: used only for BANKNIFTY calls with kinds={"PDH"} (the one kind with a backtest edge). Data trouble does not block."""
     try:
         if index not in _IDX_BARS:
             _IDX_BARS[index] = piyush.fetch_bars(INDEXES.get(index, (index,))[0], rng="5d")
-        n, ok, _ = day_levels.sweep_check(_IDX_BARS[index], now, typ, index)
+        n, ok, e = day_levels.sweep_check(_IDX_BARS[index], now, typ, index)
+        if not ok and kinds and e and e["kind"] not in kinds:
+            return ("%s %s sweep at %s against the trade, not a blocking kind here (backtest showed no edge)"
+                    % (index, e["kind"], e["time"].strftime("%H:%M")), True)
         return (n, ok)
     except Exception as e:
         return ("%s day-level sweep n/a (%s, not blocking)" % (index, str(e)[:40]), True)
@@ -477,6 +480,9 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks.append(adx_check(market, cfg, index))
                     checks += regime_checks(market, cfg, typ, index)
                     checks.append(iv_rank_check(cfg))
+                    if index == "BANKNIFTY" and typ == "CE":
+                        # only BANKNIFTY's PDH sweep had an edge in the 19 Dec backtest (+0.40R, 22 trades): no call after it
+                        checks.append(sweep_guard(index, typ, now, kinds={"PDH"}))
                     t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
                     checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
