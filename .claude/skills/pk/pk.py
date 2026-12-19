@@ -232,8 +232,8 @@ _IDX_BARS = {}
 
 
 def sweep_guard(index, typ, now):
-    """(name, ok): previous-day high/low/50% sweep on the index's 15-minute bars (reel rule, 19 Dec).
-    Blocks only when a sweep in the last hour points against the trade. Data trouble does not block."""
+    """(name, ok): previous-day high/low/50% sweep on an index's 15-minute bars (reel rule, 19 Dec).
+    Not used as an option checkpoint (user, 19 Dec: shares only); kept for reference. Data trouble does not block."""
     try:
         if index not in _IDX_BARS:
             _IDX_BARS[index] = piyush.fetch_bars(INDEXES.get(index, (index,))[0], rng="5d")
@@ -477,7 +477,6 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks.append(adx_check(market, cfg, index))
                     checks += regime_checks(market, cfg, typ, index)
                     checks.append(iv_rank_check(cfg))
-                    checks.append(sweep_guard(index, typ, now))
                     t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
                     checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
@@ -604,9 +603,12 @@ def main(argv=None):
         return 1
     passes, failed, scanned = [], 0, 0
 
+    sbars = {}
+
     def one(sym):
         try:
-            return sym, piyush.evaluate(sym, piyush.fetch_bars(sym), now)
+            sbars[sym] = piyush.fetch_bars(sym)
+            return sym, piyush.evaluate(sym, sbars[sym], now)
         except Exception:
             return sym, None
     if a.all:
@@ -632,6 +634,15 @@ def main(argv=None):
             g = guards("stock", "short" if a.short else "long", (nifty_cw or {}).get("spot"), nifty_cw, cfg, pl)
             if not all(ok for _, ok, _ in g) or day_blocked:
                 continue
+            # previous-day high/low/50% sweep on the stock's 15-minute bars (reel rule, 19 Dec): shares only
+            try:
+                sw_name, sw_ok, sw_ev = day_levels.sweep_check(sbars.get(sym) or [], now, "PE" if a.short else "CE", sym)
+            except Exception:
+                sw_name, sw_ok, sw_ev = "day-level sweep n/a", True, None
+            if not sw_ok:
+                continue
+            if sw_ev:
+                warn = list(warn) + [sw_name]
             sc = piyush.confirm_score(ev)
             if a.short:  # confirmations point the other way for a short: count the ones that are off
                 sc = (sum(1 for _, ok, _ in ev.get("studies") or [] if ok is False), sc[1])

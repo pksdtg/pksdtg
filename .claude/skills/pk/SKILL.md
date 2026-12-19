@@ -163,3 +163,8 @@ The readings print on a `15-min:` line under each option. Add "NIFTY" to the lis
 
 ## Quantity check (added 15 Dec 2026)
 Every option PASS prints `KITE QTY: N (= lots x lot size)` and what each extra lot adds to the loss at the stop; the SUMMARY/phone line carries `QTY N`, and `tools/watch_option.py` prints the same. `track_option.py` prints a SIZE WARNING (and a one-time phone EVENT) when the position holds more lots than `max_option_lots` in the config. Lot sizes: NIFTY 65, BANKNIFTY 30, FINNIFTY 60, MIDCPNIFTY 120. (15 Dec: 15 lots of a 1-lot BANKNIFTY signal turned a ~Rs 520 loss into Rs 4,156.)
+
+## Rules added 18-19 Dec 2026
+- **Options (index):** India VIX rank in its 1-year range must be 50% or less (`pk_max_vix_rank`), shown as `IV Rank check:`. Missing data does not block.
+- **Stock options (`tools/stock_option_scan.py`):** no new entry after 13:30 (`--last-entry`), and the option's IV at most 1.3x the stock's 20-day realised volatility (`--max-iv-hv`).
+- **Shares only: previous-day high / low / 50% sweep** (`day_levels.py`, from a reel the user shared). A 15-minute candle that trades through the previous day's high, low or midpoint and closes back across it is a sweep (PDH = bearish, PDL = bullish, 50% = the side it closed on). A share that would pass is dropped when a sweep in the last hour points against the trade; a same-side sweep is listed as a warning line ("confirms"). The user asked to keep this for share scans only, not options. Backtest (`tools/sweep_backtest.py`, 59 sessions): about break-even as a stand-alone signal on NIFTY (-0.04R per trade), +0.12R on BANKNIFTY, so it is a filter, not an entry signal.

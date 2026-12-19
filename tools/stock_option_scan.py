@@ -12,8 +12,7 @@ the stock's own 5-minute RSI must not be stretched (calls: 72 or less, puts: 28 
 option stop must sit at least 0.4% of the stock's price away in stock terms (stop gap / |delta|).
 Two rules from the 18 Dec review: no new entry after 13:30 (late entries lost to IV and theta into the close),
 and the option's IV must not be dear against the stock's own 20-day realised volatility (IV <= 1.3x HV20).
-Day-level sweep (19 Dec reel rule): no option within an hour after the stock swept its previous-day high,
-low or 50% level on a 15-minute close pointing the other way (day_levels.py).
+(The 19 Dec day-level sweep rule is applied to share trades only, in pk's stock scan, not here.)
 Prints PASS lines with SL-limit and KITE QTY (one lot), near misses, and the daily-limits line.
 Nothing is ordered.
 """
@@ -238,7 +237,6 @@ for sym, ev, side in sided:
                   ("stop %g%%+ of stock" % a.min_stock_stop_pct, gap_ok),
                   ("entry by %s" % a.last_entry, now.time() <= _le),
                   iv_check,
-                  stock_sweep(sym, side),
                   ("daily limits", not blocked)]
         item.update(checks=checks, close=close, stop=stop, risk=risk, bars=len(bars), bar=bars[-1][0].strftime("%H:%M"),
                     rsi=rs[-1] or 0, score=sum(ok for _, ok in checks), passed=all(ok for _, ok in checks))
