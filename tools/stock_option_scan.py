@@ -12,6 +12,8 @@ the stock's own 5-minute RSI must not be stretched (calls: 72 or less, puts: 28 
 option stop must sit at least 0.4% of the stock's price away in stock terms (stop gap / |delta|).
 Two rules from the 18 Dec review: no new entry after 13:30 (late entries lost to IV and theta into the close),
 and the option's IV must not be dear against the stock's own 20-day realised volatility (IV <= 1.3x HV20).
+Day-level sweep (19 Dec reel rule): no option within an hour after the stock swept its previous-day high,
+low or 50% level on a 15-minute close pointing the other way (day_levels.py).
 Prints PASS lines with SL-limit and KITE QTY (one lot), near misses, and the daily-limits line.
 Nothing is ordered.
 """
@@ -142,6 +144,20 @@ def hv20(sym):
 
 
 _le = datetime.time(*map(int, a.last_entry.split(":")))
+_dl = {}
+
+
+def stock_sweep(sym, side):
+    """(name, ok): the stock's previous-day high/low/50% sweep on 15-minute bars against the trade blocks it."""
+    try:
+        if sym not in _dl:
+            _dl[sym] = p.fetch_bars(sym, rng="5d")
+        n, ok, _ = pk.day_levels.sweep_check(_dl[sym], now, side, sym)
+        return (n.replace(sym + " ", "", 1), ok)
+    except Exception as e:
+        return ("day-level sweep n/a (not blocking)", True)
+
+
 for sym, ev, side in sided:
     if time.time() - t0 > a.budget_s:
         print("(time budget reached: options of the remaining stocks not checked)")
@@ -222,6 +238,7 @@ for sym, ev, side in sided:
                   ("stop %g%%+ of stock" % a.min_stock_stop_pct, gap_ok),
                   ("entry by %s" % a.last_entry, now.time() <= _le),
                   iv_check,
+                  stock_sweep(sym, side),
                   ("daily limits", not blocked)]
         item.update(checks=checks, close=close, stop=stop, risk=risk, bars=len(bars), bar=bars[-1][0].strftime("%H:%M"),
                     rsi=rs[-1] or 0, score=sum(ok for _, ok in checks), passed=all(ok for _, ok in checks))

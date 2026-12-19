@@ -225,6 +225,24 @@ def iv_rank_check(cfg):
     return ("India VIX rank %.0f%% of 1-yr range (%.1f-%.1f) <= %g = premiums not dear" % (v[1], v[2], v[3], mx), v[1] <= mx)
 
 
+_spec_dl = importlib.util.spec_from_file_location("day_levels", os.path.join(os.path.dirname(os.path.abspath(__file__)), "day_levels.py"))
+day_levels = importlib.util.module_from_spec(_spec_dl)
+_spec_dl.loader.exec_module(day_levels)
+_IDX_BARS = {}
+
+
+def sweep_guard(index, typ, now):
+    """(name, ok): previous-day high/low/50% sweep on the index's 15-minute bars (reel rule, 19 Dec).
+    Blocks only when a sweep in the last hour points against the trade. Data trouble does not block."""
+    try:
+        if index not in _IDX_BARS:
+            _IDX_BARS[index] = piyush.fetch_bars(INDEXES.get(index, (index,))[0], rng="5d")
+        n, ok, _ = day_levels.sweep_check(_IDX_BARS[index], now, typ, index)
+        return (n, ok)
+    except Exception as e:
+        return ("%s day-level sweep n/a (%s, not blocking)" % (index, str(e)[:40]), True)
+
+
 def regime_checks(market, cfg, typ, index="NIFTY"):
     """Two option guards from the journal: the index is not in a tight one-hour chop, and not stretched
     in the trade's direction (a call bought at index RSI 75+ or a put at 25- mostly caught the turn)."""
@@ -459,6 +477,7 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks.append(adx_check(market, cfg, index))
                     checks += regime_checks(market, cfg, typ, index)
                     checks.append(iv_rank_check(cfg))
+                    checks.append(sweep_guard(index, typ, now))
                     t15, item["tf15"] = tf15_checks(index, typ, option_bar_cache(leg["identifier"], bars), cfg, now)
                     checks += t15
                     checks.append(("open interest %s+" % "{:,}".format(int(cfg.get("pk_min_option_oi", GUARD_DEFAULTS["pk_min_option_oi"]))),
