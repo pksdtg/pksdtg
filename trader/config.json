@@ -24,5 +24,10 @@
  "pk_max_losing_trades": 2,
  "pk_min_index_range_1h_pct": 0,
  "pk_index_rsi_stretch": 100,
- "pk_max_against_day_pct": 0.3
+ "pk_max_against_day_pct": 0.3,
+ "pk_day_override": {
+  "date": "2026-12-21",
+  "extra_losing_trades": 1,
+  "note": "user asked for one last trade on 21 Dec"
+ }
 }
