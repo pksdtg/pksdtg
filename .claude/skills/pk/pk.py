@@ -107,7 +107,8 @@ GUARD_DEFAULTS = {"pk_oi_wall_gap_pct": 0.15,   # no call/long within 0.15% unde
                   "pk_tf15_indexes": ["BANKNIFTY"],
                   "pk_min_index_range_1h_pct": 0.25,  # options: index moved under 0.25% in the last hour = chop (18 Dec)
                   "pk_index_rsi_stretch": 72,
-                  "pk_max_vix_rank": 50}         # options: no call with index RSI above 72, no put below 28  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
+                  "pk_max_vix_rank": 50,
+                  "pk_max_against_day_pct": 0.3}  # options: no call when the index is down > 0.3% on the day, no put when up > 0.3% (21 Dec review)         # options: no call with index RSI above 72, no put below 28  # 15-minute EMA (10) / MACD (12, 26, 9) / RSI (14) checkpoint, from Piyush's chart       # options: index 5-min ADX (14) under 20 is a range day; Supertrend whipsaws
 
 
 def to15(bars, now):
@@ -251,6 +252,9 @@ def regime_checks(market, cfg, typ, index="NIFTY"):
     in the trade's direction (a call bought at index RSI 75+ or a put at 25- mostly caught the turn)."""
     m = market or {}
     need = float(cfg.get("pk_min_index_range_1h_pct", GUARD_DEFAULTS["pk_min_index_range_1h_pct"]))
+    hi0 = float(cfg.get("pk_index_rsi_stretch", GUARD_DEFAULTS["pk_index_rsi_stretch"]))
+    if need <= 0 and hi0 >= 100:
+        return []  # both off since the 21 Dec review: blocked trades did as well as the rest
     rng = m.get("range_1h")
     hi = float(cfg.get("pk_index_rsi_stretch", GUARD_DEFAULTS["pk_index_rsi_stretch"]))
     r = m.get("rsi")
@@ -265,7 +269,20 @@ def adx_check(market, cfg, index="NIFTY"):
     """(name, ok): the index's 5-minute ADX (14) shows a trend, not a range."""
     need = float(cfg.get("pk_min_nifty_adx", GUARD_DEFAULTS["pk_min_nifty_adx"]))
     v = (market or {}).get("adx")
+    if need <= 0:
+        return ("%s 5-min ADX %s (guard off)" % (index, "n/a" if v is None else "%.1f" % v), True)
     return ("%s 5-min ADX %s (%.0f+ = trending)" % (index, "n/a" if v is None else "%.1f" % v, need), v is not None and v >= need)
+
+
+def day_move_check(market, cfg, typ, index="NIFTY"):
+    """(name, ok): don't fight the day. 21 Dec review of 600 index signals (60 days): signals against a
+    > 0.3% day move averaged -0.01R; dropping them (and entries before 11:00) lifted +0.18R to +0.28R."""
+    lim = float(cfg.get("pk_max_against_day_pct", GUARD_DEFAULTS["pk_max_against_day_pct"]))
+    v = (market or {}).get("day_move_pct")
+    if lim <= 0 or v is None:
+        return ("%s day move %s (not blocking)" % (index, "n/a" if v is None else "%+.2f%%" % v), True)
+    ok = v >= -lim if typ == "CE" else v <= lim
+    return ("%s day move %+.2f%% not against the %s (limit %g%%)" % (index, v, "call" if typ == "CE" else "put", lim), ok)
 
 
 # ---------------------------------------------------------------- inputs
@@ -479,6 +496,7 @@ def option_scan(session, market, now, lo, hi, cfg, lot, sides="both", min_bars=O
                     checks += [(n, ok) for n, ok, _ in guards("option", "long" if typ == "CE" else "short", cw["spot"], cw, cfg)]
                     checks.append(adx_check(market, cfg, index))
                     checks += regime_checks(market, cfg, typ, index)
+                    checks.append(day_move_check(market, cfg, typ, index))
                     checks.append(iv_rank_check(cfg))
                     if index == "BANKNIFTY" and typ == "CE":
                         # only BANKNIFTY's PDH sweep had an edge in the 19 Dec backtest (+0.40R, 22 trades): no call after it

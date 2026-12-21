@@ -10,21 +10,19 @@
  "min_reward_risk": 2.0,
  "paper": true,
  "max_option_lots": 1,
- "no_entries_before": "10:00",
+ "no_entries_before": "11:00",
  "no_entries_after": "14:45",
  "pk_oi_wall_gap_pct": 0.15,
  "pk_min_stop_pct": 0.25,
  "pk_min_reward_charges": 3.0,
  "allow_short": false,
  "daily_profit_target": 3000,
- "pk_min_nifty_adx": 20,
+ "pk_min_nifty_adx": 0,
  "pk_tf15_indexes": [
   "BANKNIFTY"
  ],
  "pk_max_losing_trades": 2,
- "pk_day_override": {
-  "date": "2026-12-18",
-  "extra_losing_trades": 1,
-  "note": "user asked for one more trade on 18 Dec"
- }
+ "pk_min_index_range_1h_pct": 0,
+ "pk_index_rsi_stretch": 100,
+ "pk_max_against_day_pct": 0.3
 }

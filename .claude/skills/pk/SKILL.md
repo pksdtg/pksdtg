@@ -169,3 +169,19 @@ Every option PASS prints `KITE QTY: N (= lots x lot size)` and what each extra l
 - **Stock options (`tools/stock_option_scan.py`):** no new entry after 13:30 (`--last-entry`), and the option's IV at most 1.3x the stock's 20-day realised volatility (`--max-iv-hv`).
 - **Shares only: previous-day high / low / 50% sweep** (`day_levels.py`, from a reel the user shared). A 15-minute candle that trades through the previous day's high, low or midpoint and closes back across it is a sweep (PDH = bearish, PDL = bullish, 50% = the side it closed on). A share that would pass is dropped when a sweep in the last hour points against the trade; a same-side sweep is listed as a warning line ("confirms"). The user asked to keep this for share scans only, not options. Backtest (`tools/sweep_backtest.py`, 59 sessions): about break-even as a stand-alone signal on NIFTY (-0.04R per trade), +0.12R on BANKNIFTY, so it is a filter, not an entry signal.
 - **BANKNIFTY calls only: no call within an hour after a BANKNIFTY PDH sweep** (bearish). In the backtest this was the only sweep kind with an edge on an index (+0.40R per trade, 22 trades, 59 sessions, a small sample: re-check it after a few weeks with `tools/sweep_backtest.py --symbols BANKNIFTY`). NIFTY options and stock options do not use the sweep check: NIFTY -0.04R (67 trades) and 16 F&O shares 0.00R (1,218 trades) showed no edge.
+
+## 21 Dec 2026 review (tools/pk_signal_review.py)
+Backtest of 600 pk index signals on 60 days of NIFTY and BANKNIFTY 5-minute bars (index R, stop at the
+Supertrend 7, 1.6 line, 2R target, flat 15:10): average +0.18R. Changes, kept only where both halves of
+the data agreed:
+- **No entries before 11:00** (`no_entries_before`): 10:00-11:00 signals averaged -0.01R.
+- **Don't fight the day** (`pk_max_against_day_pct` 0.3): no call when the index is down more than 0.3% on
+  the day, no put when it is up more than 0.3%. Those signals averaged -0.01R. With both rules: +0.28R
+  (1st half +0.08R -> +0.21R, 2nd half +0.27R -> +0.36R). Applied to index options and to stock options
+  (checked on NIFTY).
+- **Turned off** (they blocked trades that did as well or better): index ADX 20+ (ADX under 20 averaged
+  +0.29R), 1-hour range 0.25%+ (under 0.25% averaged +0.41R), index RSI stretch 72/28 (RSI 65-70 our way
+  averaged +0.59R). Set `pk_min_nifty_adx`, `pk_min_index_range_1h_pct` back above 0 or
+  `pk_index_rsi_stretch` below 100 to turn one on again.
+- Journal to 21 Dec: of Rs -16,362, Rs -11,672 came from trades sized 8-15 lots or taken without a pk
+  pass. 1-lot index option trades on a pk pass were about break-even (+Rs 41 over 15 trades).

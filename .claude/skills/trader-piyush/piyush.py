@@ -313,7 +313,9 @@ def evaluate(sym, bars, now):
             "rsi": r[-1], "smi": s[-1], "signal": sg[-1], "bars_since_fast_flip": flip + 1,
             "studies": extra, "band_note": band, "adx": adx(bars)[0][-1],
             # last hour's high-low range as a % of the close: under ~0.25% for an index is a chop
-            "range_1h": (max(x[2] for x in bars[-12:]) - min(x[3] for x in bars[-12:])) / last[4] * 100}
+            "range_1h": (max(x[2] for x in bars[-12:]) - min(x[3] for x in bars[-12:])) / last[4] * 100,
+            # % move since today's first bar opened (+ = up day)
+            "day_move_pct": (last[4] / next(x for x in bars if x[0].date() == last[0].date())[1] - 1) * 100}
 
 
 def checkpoints(ev, market, cfg, now):

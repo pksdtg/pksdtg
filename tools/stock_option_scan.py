@@ -228,6 +228,7 @@ for sym, ev, side in sided:
                   ("RSI>50", rs[-1] is not None and rs[-1] > 50),
                   ("SMI>signal", None not in (s[-1], sg[-1]) and s[-1] > sg[-1]),
                   ("stock agrees", True), ("NIFTY agrees", nside == side),
+                  pk.day_move_check(market, cfg, side, "NIFTY"),
                   ("entry window", pk.in_window(now, cfg)), ("OI %d+" % a.min_oi, oi >= a.min_oi),
                   ("1 lot fits Rs %s" % "{:,.0f}".format(max_loss), 0 < risk and risk * lot <= max_loss),
                   ("stop %g%%+ away" % a.min_stop_pct, risk >= close * a.min_stop_pct / 100),
