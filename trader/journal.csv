@@ -41,3 +41,5 @@ date,symbol,side,qty,entry,exit,pnl_rs,setup,note
 2026-12-28,NIFTY 29-Dec-2026 iron condor S25600CE/B25700CE + S25100PE/B25000PE,sell,65 (1 lot),27.65,21.70,386.75,iron condor (entered 23 Dec; Kite avgs 32.10/48.70/59.00/47.95),closed day before expiry (fills per Kite: 25100PE 40.00 / 25000PE 22.45 / 25600CE 9.45 / 25700CE 5.30); NIFTY 25195 gap-down
 2026-12-28,NIFTY 05-Jan-2027 25600 CE,buy,65 (1 lot),104.00,103.30,-45.5,pk 11/11 call pass (11:00 bar; NIFTY rally RSI 70 SMI 90),user tightened SL 94.70 -> 101; closed per Kite P&L -45.50
 2026-12-28,NIFTY 05-Jan-2027 25550 CE,buy,65 (1 lot),n/a,n/a,412.75,user's own trade (seen in Kite positions),fills not reported; P&L per Kite +412.75
+2026-12-29,NIFTY 05-Jan-2027 25250 PE,buy,65 (1 lot),108.00,124.00,1040,pk 9/9 put pass (11:05 bar; NIFTY down),SL trailed 98.30 -> 118; user exited ~11:28 near 124 after a high of ~129
+2026-12-29,NIFTY 05-Jan-2027 iron condor S25850CE/B26050CE + S24850PE/B24650PE,sell,65 (1 lot),36.10,27.00 (est.),591.5,iron condor entered 28 Dec (fills 31.90/13.15/35.10/17.75),user closed all 4 legs ~11:28 IST; exit value estimated from live quotes (fills not reported)
