@@ -1,1 +1,11 @@
-[]
+[
+ {
+  "symbol": "GLENMARK",
+  "qty": 100,
+  "entry": 3364.0,
+  "stop": 3240.0,
+  "target": 3727.0,
+  "intraday": false,
+  "note": "BTST via MTF, bought 30 Dec ~14:45; bull flag + pennant; risk at stop Rs 12,400"
+ }
+]
