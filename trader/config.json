@@ -10,7 +10,7 @@
  "min_reward_risk": 2.0,
  "paper": true,
  "max_option_lots": 1,
- "no_entries_before": "11:00",
+ "no_entries_before": "09:45",
  "no_entries_after": "14:45",
  "pk_oi_wall_gap_pct": 0.15,
  "pk_min_stop_pct": 0.25,
