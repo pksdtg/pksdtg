@@ -1,1 +1,11 @@
-[]
+[
+ {
+  "symbol": "ICICIGI",
+  "qty": 8,
+  "entry": 1733.5,
+  "stop": 1621.0,
+  "target": 1993.0,
+  "intraday": false,
+  "note": "BTST via MTF, bought 31 Dec ~13:40 (price assumed = LTP); triangle breakout + cup & handle"
+ }
+]
